@@ -1,0 +1,259 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BedDouble, Calendar, Search, Users } from 'lucide-react';
+import { roomsApi } from '../services/api';
+import { formatCurrency } from '../utils/formatters';
+import { StarRating } from '../components/StarRating';
+import { StatusBadge } from '../components/StatusBadge';
+import { CardSkeleton } from '../components/LoadingSpinner';
+import { useToast } from '../context/ToastContext';
+
+const CATEGORIES = ['All', 'Single', 'Double', 'Deluxe', 'Family'];
+
+export const RoomsPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const toast = useToast();
+
+  const [rooms, setRooms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState(searchParams.get('category') || 'All');
+  const [checkIn, setCheckIn] = useState(searchParams.get('checkIn') || '');
+  const [checkOut, setCheckOut] = useState(searchParams.get('checkOut') || '');
+  const [guests, setGuests] = useState(Number(searchParams.get('guests')) || 1);
+  const [nightsInfo, setNightsInfo] = useState(null);
+
+  const loadRooms = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (checkIn && checkOut) {
+        const res = await roomsApi.checkAvailability({
+          checkIn,
+          checkOut,
+          category: category !== 'All' ? category : undefined,
+          guests,
+        });
+        setRooms(res.rooms);
+        setNightsInfo(res.nights);
+      } else {
+        const res = await roomsApi.getAll({
+          category: category !== 'All' ? category : undefined,
+          minCapacity: guests > 1 ? guests : undefined,
+        });
+        setRooms(res);
+        setNightsInfo(null);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [checkIn, checkOut, category, guests, toast]);
+
+  useEffect(() => {
+    loadRooms();
+  }, [loadRooms]);
+
+  const handleAvailabilitySubmit = (e) => {
+    e.preventDefault();
+    const params = {};
+    if (category !== 'All') params.category = category;
+    if (checkIn) params.checkIn = checkIn;
+    if (checkOut) params.checkOut = checkOut;
+    if (guests > 1) params.guests = String(guests);
+    setSearchParams(params);
+    loadRooms();
+  };
+
+  const clearDates = () => {
+    setCheckIn('');
+    setCheckOut('');
+    setGuests(1);
+    setSearchParams(category !== 'All' ? { category } : {});
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
+            Boarding & Lodging
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-bold text-navy sm:text-4xl">
+            Suites & Accommodations
+          </h1>
+          <p className="mt-2 text-sm text-navy/70">
+            Filter by category or check real-time availability for your exact travel dates.
+          </p>
+        </div>
+      </div>
+
+      {/* Filter & Availability Bar */}
+      <form
+        onSubmit={handleAvailabilitySubmit}
+        className="card-surface mt-8 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5"
+      >
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+            Check-in
+          </label>
+          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
+            <Calendar className="h-4 w-4 text-gold-dark" />
+            <input
+              type="date"
+              value={checkIn}
+              onChange={(e) => setCheckIn(e.target.value)}
+              className="w-full text-sm focus:outline-none"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+            Check-out
+          </label>
+          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
+            <Calendar className="h-4 w-4 text-gold-dark" />
+            <input
+              type="date"
+              value={checkOut}
+              onChange={(e) => setCheckOut(e.target.value)}
+              className="w-full text-sm focus:outline-none"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+            Guests
+          </label>
+          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
+            <Users className="h-4 w-4 text-gold-dark" />
+            <select
+              value={guests}
+              onChange={(e) => setGuests(Number(e.target.value))}
+              className="w-full bg-transparent text-sm focus:outline-none"
+            >
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} {n === 1 ? 'Guest' : 'Guests'}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="flex items-end gap-2 lg:col-span-2">
+          <button type="submit" className="btn-primary flex-1 justify-center py-2.5">
+            <Search className="h-4 w-4" /> Check Availability
+          </button>
+          {(checkIn || checkOut) && (
+            <button type="button" onClick={clearDates} className="btn-outline py-2.5">
+              Reset
+            </button>
+          )}
+        </div>
+      </form>
+
+      {/* Category Pills */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                category === cat
+                  ? 'bg-navy text-gold shadow-sm'
+                  : 'border border-navy/15 bg-white text-navy/75 hover:border-navy'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        {nightsInfo && (
+          <p className="text-sm font-medium text-emerald-700">
+            Showing {rooms.length} available room(s) for {nightsInfo} night(s)
+          </p>
+        )}
+      </div>
+
+      {/* Room Cards */}
+      <div className="mt-8">
+        {loading ? (
+          <CardSkeleton count={6} />
+        ) : rooms.length === 0 ? (
+          <div className="card-surface p-12 text-center">
+            <BedDouble className="mx-auto h-10 w-10 text-navy/30" />
+            <h3 className="mt-3 font-serif text-xl font-bold text-navy">No Rooms Available</h3>
+            <p className="mt-1 text-sm text-navy/60">
+              Try adjusting your dates, guest count, or room category.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {rooms.map((room) => {
+              const detailUrl =
+                checkIn && checkOut
+                  ? `/rooms/${room._id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`
+                  : `/rooms/${room._id}`;
+              return (
+                <div key={room._id} className="card-surface overflow-hidden flex flex-col">
+                  <div className="relative h-56 overflow-hidden">
+                    <img
+                      src={room.images?.[0] || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80'}
+                      alt={room.title}
+                      className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-navy/85 px-3 py-1 text-xs font-semibold text-gold">
+                      {room.category}
+                    </span>
+                    <div className="absolute right-3 top-3">
+                      <StatusBadge status={room.status} />
+                    </div>
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-serif text-xl font-bold text-navy">{room.title}</h2>
+                      <span className="text-xs font-semibold text-navy/60">
+                        Room {room.roomNumber}
+                      </span>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-sm text-navy/70">{room.description}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {room.amenities?.slice(0, 3).map((am) => (
+                        <span
+                          key={am}
+                          className="rounded-md bg-sand/70 px-2 py-0.5 text-[11px] font-medium text-navy/80"
+                        >
+                          {am}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-xs text-navy/60">
+                      <span>Capacity: {room.capacity} guest(s)</span>
+                      {room.reviewCount > 0 && (
+                        <span className="flex items-center gap-1">
+                          <StarRating rating={room.averageRating} /> ({room.reviewCount})
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-auto flex items-center justify-between border-t border-navy/10 pt-4 mt-5">
+                      <div>
+                        <span className="text-lg font-bold text-navy">
+                          {formatCurrency(room.nightlyPrice)}
+                        </span>
+                        <span className="text-xs text-navy/60"> / night</span>
+                      </div>
+                      <Link to={detailUrl} className="btn-primary py-2">
+                        View & Book
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
