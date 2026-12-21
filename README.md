@@ -131,14 +131,64 @@ Seeded promotional coupons: `WELCOME10` (10% off, min ₹500), `STAY500` (₹500
 
 ## Deployment Guide
 
-1. **Database (MongoDB Atlas):** Create a free/dedicated M0+ cluster, whitelist your backend host IPs, and copy the SRV connection string into `MONGO_URI`. (Atlas replica sets also automatically activate multi-document MongoDB ACID transactions in `bookingService.js`).
-2. **Backend (Render / Railway):**
-   - Root directory: `backend`
-   - Build command: `npm install`
-   - Start command: `npm start`
-   - Set all environment variables from `backend/.env.example` with `NODE_ENV=production` and `FRONTEND_URL` set to your deployed frontend URL.
-3. **Frontend (Vercel / Netlify):**
-   - Root directory: `frontend`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Set `VITE_API_URL` to your deployed backend URL (e.g., `https://api.yourdomain.com/api`).
+The app has three parts: a MongoDB Atlas database, a Render backend, and a Vercel or Netlify frontend. Deploy in this order: database, backend, frontend, then update CORS. The frontend link is the single link you share. It calls the backend, and the backend uses the database.
+
+### 1. Database: MongoDB Atlas
+1. Create a free cluster at https://www.mongodb.com/cloud/atlas/register.
+2. In **Database Access**, add a database user with a strong password.
+3. In **Network Access**, add `0.0.0.0/0` so Render can connect. You can use a narrower rule later.
+4. Click **Connect** → **Drivers** and copy the string that starts with `mongodb+srv://`. Put your user password in it and add `/grand_horizon` before the `?`.
+   Example: `mongodb+srv://ghuser:PASSWORD@cluster0.xxxxx.mongodb.net/grand_horizon?retryWrites=true&w=majority`
+
+Atlas replica sets also activate multi-document MongoDB transactions in `bookingService.js`.
+
+### 2. Backend: Render
+1. Sign up at https://render.com with GitHub.
+2. Click **New** → **Blueprint** and pick the repo `yagatishiva9-wed/hotel-management-`. Render reads `render.yaml` from the repo root.
+3. Set these values in the Render environment settings:
+
+| Variable | Value |
+|---|---|
+| `MONGO_URI` | Atlas connection string from step 1 |
+| `JWT_SECRET` | Long random string. Run `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` to make one |
+| `FRONTEND_URL` | Frontend URL from step 3. Use `http://localhost:5173` for now and update it after step 3 |
+| `RAZORPAY_KEY_ID` | Razorpay test key ID |
+| `RAZORPAY_KEY_SECRET` | Razorpay test key secret |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name (optional) |
+| `CLOUDINARY_API_KEY` | Cloudinary API key (optional) |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret (optional) |
+
+`render.yaml` already sets `NODE_ENV=production`, `PORT=10000`, `JWT_EXPIRES_IN=7d`, `DEFAULT_TAX_RATE=12` and `BOOKING_CANCELLATION_CUTOFF_HOURS=24`.
+
+4. Wait for the deploy. The service address is `https://<service-name>.onrender.com`. Open `https://<service-name>.onrender.com/api/health`. It must show `"status":"ok"`.
+5. **Seed the database on Render:** open the Render **Shell** tab for the service and run:
+   ```bash
+   npm run seed
+   ```
+   This clears all collections first. Run it only on a new, empty database.
+
+**Railway instead:** set root directory `backend`, build `npm install`, start `npm start`, and set the same variables. Railway sets `PORT` itself. Do not set `PORT` there.
+
+### 3. Frontend: Vercel (or Netlify)
+1. Sign up at https://vercel.com with GitHub.
+2. Click **Add New** → **Project** and pick the repo `yagatishiva9-wed/hotel-management-`.
+3. Set **Root Directory** to `frontend`. Vercel detects Vite. Keep build `npm run build` and output `dist`. `frontend/vercel.json` sends all routes to `index.html`.
+4. Set these values in the Vercel environment settings:
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | `https://<service-name>.onrender.com/api` |
+| `VITE_RAZORPAY_KEY_ID` | Razorpay test key ID (the public one) |
+
+5. Click **Deploy**. The frontend link is `https://<project-name>.vercel.app`. Share this link.
+
+**Netlify instead:** import the repo, set **Base directory** to `frontend`, build command `npm run build`, publish directory `dist`, and set the same two variables. `frontend/netlify.toml` adds the same route rule.
+
+### 4. Update CORS on Render
+Go to Render → your backend → **Environment**. Set `FRONTEND_URL` to your frontend link, for example `https://hotel-management.vercel.app`. You can list more than one origin, separated by commas. Save. Render redeploys the backend itself.
+
+Without this update, the browser blocks API calls from the frontend and login fails.
+
+### Notes
+- Render free services sleep when not used. The first request after a rest can take about 50 seconds.
+- Demo accounts are listed above. The shared password is `Password@123`.
