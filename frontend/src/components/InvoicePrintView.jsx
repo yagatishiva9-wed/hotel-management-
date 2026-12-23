@@ -6,7 +6,7 @@ export const InvoicePrintView = ({ invoice, onPayNow }) => {
   if (!invoice) return null;
 
   return (
-    <div className="print-only-area rounded-2xl border border-navy/15 bg-white p-6 sm:p-10 shadow-card">
+    <div className="print-only-area rounded-2xl border border-navy/15 bg-white p-4 shadow-card sm:p-10">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 border-b border-navy/10 pb-6 sm:flex-row sm:items-start">
         <div>
@@ -61,8 +61,8 @@ export const InvoicePrintView = ({ invoice, onPayNow }) => {
       </div>
 
       {/* Line Items */}
-      <div className="mt-8 overflow-x-auto">
-        <table className="w-full text-left text-sm">
+      <div className="mt-6 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:mt-8 sm:px-0">
+        <table className="w-full min-w-[520px] text-left text-sm">
           <thead>
             <tr className="border-b border-navy/15 text-xs uppercase tracking-wider text-navy/60">
               <th className="py-3 pr-4">Description</th>
@@ -92,7 +92,7 @@ export const InvoicePrintView = ({ invoice, onPayNow }) => {
 
       {/* Totals */}
       <div className="mt-6 flex flex-col items-end border-t border-navy/10 pt-6">
-        <div className="w-full max-w-xs space-y-2 text-sm">
+        <div className="w-full space-y-2 text-sm sm:max-w-xs">
           <div className="flex justify-between text-navy/75">
             <span>Subtotal</span>
             <span>{formatCurrency(invoice.subtotal)}</span>
@@ -122,13 +122,13 @@ export const InvoicePrintView = ({ invoice, onPayNow }) => {
       )}
 
       {/* Actions */}
-      <div className="no-print mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-navy/10 pt-5">
+      <div className="no-print mt-8 flex flex-col-reverse gap-2.5 border-t border-navy/10 pt-5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
         {invoice.paymentStatus !== 'Paid' && onPayNow && (
-          <button type="button" onClick={() => onPayNow(invoice)} className="btn-gold">
+          <button type="button" onClick={() => onPayNow(invoice)} className="btn-gold w-full sm:w-auto">
             Pay {formatCurrency(invoice.totalAmount)}
           </button>
         )}
-        <button type="button" onClick={() => window.print()} className="btn-primary">
+        <button type="button" onClick={() => window.print()} className="btn-primary w-full sm:w-auto">
           <Printer className="h-4 w-4" /> Print / Save PDF
         </button>
       </div>

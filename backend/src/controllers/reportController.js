@@ -10,11 +10,12 @@ const {
 const { sendSuccess } = require('../utils/apiResponse');
 const { roundCurrency } = require('../utils/pricing');
 
-const getDashboardStats = async (_req, res, next) => {
+const getDashboardStats = async (req, res, next) => {
   try {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const isAdmin = req.user?.role === 'admin';
 
     const [
       totalCustomers,
@@ -28,6 +29,8 @@ const getDashboardStats = async (_req, res, next) => {
       revenueStats,
       dailyRevenueStats,
       monthlyRevenueStats,
+      monthlySalesBookingStats,
+      monthlySalesOrderStats,
       salesByCategory,
       roomCategoryStats,
       recentBookings,
@@ -43,15 +46,80 @@ const getDashboardStats = async (_req, res, next) => {
       RestaurantOrder.countDocuments({ status: { $ne: 'Cancelled' } }),
       Payment.aggregate([
         { $match: { status: 'Paid' } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+            hotelTotal: {
+              $sum: {
+                $cond: [
+                  { $in: ['$referenceType', ['room_booking', 'combined_bill', 'room_service']] },
+                  '$amount',
+                  0,
+                ],
+              },
+            },
+            restaurantTotal: {
+              $sum: {
+                $cond: [{ $eq: ['$referenceType', 'restaurant_order'] }, '$amount', 0],
+              },
+            },
+          },
+        },
       ]),
       Payment.aggregate([
         { $match: { status: 'Paid', paidAt: { $gte: startOfToday } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+            hotelTotal: {
+              $sum: {
+                $cond: [
+                  { $in: ['$referenceType', ['room_booking', 'combined_bill', 'room_service']] },
+                  '$amount',
+                  0,
+                ],
+              },
+            },
+            restaurantTotal: {
+              $sum: {
+                $cond: [{ $eq: ['$referenceType', 'restaurant_order'] }, '$amount', 0],
+              },
+            },
+          },
+        },
       ]),
       Payment.aggregate([
         { $match: { status: 'Paid', paidAt: { $gte: startOfMonth } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+            hotelTotal: {
+              $sum: {
+                $cond: [
+                  { $in: ['$referenceType', ['room_booking', 'combined_bill', 'room_service']] },
+                  '$amount',
+                  0,
+                ],
+              },
+            },
+            restaurantTotal: {
+              $sum: {
+                $cond: [{ $eq: ['$referenceType', 'restaurant_order'] }, '$amount', 0],
+              },
+            },
+          },
+        },
+      ]),
+      RoomBooking.aggregate([
+        { $match: { status: { $ne: 'Cancelled' }, createdAt: { $gte: startOfMonth } } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
+      ]),
+      RestaurantOrder.aggregate([
+        { $match: { status: { $ne: 'Cancelled' }, createdAt: { $gte: startOfMonth } } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
       ]),
       RestaurantOrder.aggregate([
         { $match: { status: { $ne: 'Cancelled' } } },
@@ -106,44 +174,108 @@ const getDashboardStats = async (_req, res, next) => {
     ]);
 
     const totalRevenue = roundCurrency(revenueStats[0]?.total || 0);
+    const totalHotelRevenue = roundCurrency(revenueStats[0]?.hotelTotal || 0);
+    const totalRestaurantRevenue = roundCurrency(revenueStats[0]?.restaurantTotal || 0);
     const dailyRevenue = roundCurrency(dailyRevenueStats[0]?.total || 0);
     const monthlyRevenue = roundCurrency(monthlyRevenueStats[0]?.total || 0);
+    const monthlyHotelRevenue = roundCurrency(monthlyRevenueStats[0]?.hotelTotal || 0);
+    const monthlyRestaurantRevenue = roundCurrency(monthlyRevenueStats[0]?.restaurantTotal || 0);
+    const monthlyHotelSales = roundCurrency(monthlySalesBookingStats[0]?.total || 0);
+    const monthlyRestaurantSales = roundCurrency(monthlySalesOrderStats[0]?.total || 0);
     const occupancyRate =
       totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
-    return sendSuccess(
-      res,
-      {
-        metrics: {
-          totalCustomers,
-          totalStaff,
-          totalRooms,
-          availableRooms,
-          occupiedRooms,
-          occupancyRate,
-          totalBookings,
-          activeBookings,
-          restaurantOrders: totalOrders,
-          totalRevenue,
-          dailyRevenue,
-          monthlyRevenue,
-        },
-        salesByCategory: salesByCategory.map((s) => ({
-          category: s._id,
-          revenue: roundCurrency(s.revenue),
-          unitsSold: s.unitsSold,
-        })),
-        roomOccupancyByCategory: roomCategoryStats.map((r) => ({
-          category: r._id,
-          total: r.total,
-          occupied: r.occupied,
-          available: r.available,
-        })),
-        recentBookings,
-        recentOrders,
+    // Month-end Profit / Loss strictly calculated and returned for Admin accounts only
+    let adminFinancials = null;
+    if (isAdmin) {
+      const activeStaffDocs = await Staff.find({ status: 'active' })
+        .populate('user', 'name email role')
+        .sort({ salary: -1 })
+        .lean();
+
+      const staffPayroll = activeStaffDocs.map((s) => ({
+        _id: s._id,
+        employeeId: s.employeeId,
+        name: s.user?.name || 'Staff Member',
+        email: s.user?.email || '',
+        role: s.role,
+        department: s.department,
+        salary: roundCurrency(s.salary || 0),
+      }));
+
+      const monthlyStaffSalaries = roundCurrency(
+        staffPayroll.reduce((sum, s) => sum + s.salary, 0)
+      );
+      const monthlySalesTotal = roundCurrency(monthlyHotelSales + monthlyRestaurantSales);
+      const monthlyNetProfit = roundCurrency(monthlyRevenue - monthlyStaffSalaries);
+      const profitStatus =
+        monthlyNetProfit > 0 ? 'Profit' : monthlyNetProfit < 0 ? 'Loss' : 'Break-even';
+      const profitMarginPercent =
+        monthlyRevenue > 0
+          ? roundCurrency((monthlyNetProfit / monthlyRevenue) * 100)
+          : 0;
+
+      const monthLabel = now.toLocaleDateString('en-IN', {
+        month: 'long',
+        year: 'numeric',
+      });
+
+      adminFinancials = {
+        monthLabel,
+        monthlyHotelRevenue,
+        monthlyRestaurantRevenue,
+        monthlyRevenue,
+        monthlyHotelSales,
+        monthlyRestaurantSales,
+        monthlySalesTotal,
+        monthlyStaffSalaries,
+        activeStaffCount: staffPayroll.length,
+        monthlyNetProfit,
+        profitStatus,
+        profitMarginPercent,
+        staffPayroll,
+      };
+    }
+
+    const payload = {
+      metrics: {
+        totalCustomers,
+        totalStaff,
+        totalRooms,
+        availableRooms,
+        occupiedRooms,
+        occupancyRate,
+        totalBookings,
+        activeBookings,
+        restaurantOrders: totalOrders,
+        totalRevenue,
+        totalHotelRevenue,
+        totalRestaurantRevenue,
+        dailyRevenue,
+        monthlyRevenue,
+        monthlyHotelRevenue,
+        monthlyRestaurantRevenue,
       },
-      'Dashboard metrics retrieved successfully'
-    );
+      salesByCategory: salesByCategory.map((s) => ({
+        category: s._id,
+        revenue: roundCurrency(s.revenue),
+        unitsSold: s.unitsSold,
+      })),
+      roomOccupancyByCategory: roomCategoryStats.map((r) => ({
+        category: r._id,
+        total: r.total,
+        occupied: r.occupied,
+        available: r.available,
+      })),
+      recentBookings,
+      recentOrders,
+    };
+
+    if (adminFinancials) {
+      payload.adminFinancials = adminFinancials;
+    }
+
+    return sendSuccess(res, payload, 'Dashboard metrics retrieved successfully');
   } catch (err) {
     next(err);
   }
@@ -152,6 +284,7 @@ const getDashboardStats = async (_req, res, next) => {
 const getRevenueReport = async (req, res, next) => {
   try {
     const period = req.query.period === 'monthly' ? 'monthly' : 'daily';
+    const isAdmin = req.user?.role === 'admin';
     const now = new Date();
     const startDate =
       period === 'monthly'
@@ -170,7 +303,7 @@ const getRevenueReport = async (req, res, next) => {
             roomRevenue: {
               $sum: {
                 $cond: [
-                  { $in: ['$referenceType', ['room_booking', 'combined_bill']] },
+                  { $in: ['$referenceType', ['room_booking', 'combined_bill', 'room_service']] },
                   '$amount',
                   0,
                 ],
@@ -210,6 +343,15 @@ const getRevenueReport = async (req, res, next) => {
       ]),
     ]);
 
+    let monthlyStaffSalaries = 0;
+    if (isAdmin && period === 'monthly') {
+      const salaryAgg = await Staff.aggregate([
+        { $match: { status: 'active' } },
+        { $group: { _id: null, total: { $sum: '$salary' } } },
+      ]);
+      monthlyStaffSalaries = roundCurrency(salaryAgg[0]?.total || 0);
+    }
+
     const mergedMap = new Map();
     const ensureKey = (label) => {
       if (!mergedMap.has(label)) {
@@ -240,11 +382,24 @@ const getRevenueReport = async (req, res, next) => {
       entry.orders = o.orders;
     }
 
-    const series = Array.from(mergedMap.values()).sort((a, b) =>
-      a.period.localeCompare(b.period)
-    );
+    const series = Array.from(mergedMap.values())
+      .sort((a, b) => a.period.localeCompare(b.period))
+      .map((entry) =>
+        isAdmin && period === 'monthly'
+          ? {
+              ...entry,
+              staffSalaries: monthlyStaffSalaries,
+              netProfit: roundCurrency(entry.totalRevenue - monthlyStaffSalaries),
+            }
+          : entry
+      );
 
-    return sendSuccess(res, { period, series }, 'Revenue report retrieved successfully');
+    const responseData = { period, series };
+    if (isAdmin && period === 'monthly') {
+      responseData.monthlyStaffSalaries = monthlyStaffSalaries;
+    }
+
+    return sendSuccess(res, responseData, 'Revenue report retrieved successfully');
   } catch (err) {
     next(err);
   }

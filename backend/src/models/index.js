@@ -5,6 +5,7 @@ const { RoomBooking, BOOKING_STATUSES, BOOKING_PAYMENT_STATUSES } = require('./R
 const { Category } = require('./Category');
 const { FoodItem, SPICE_LEVELS } = require('./FoodItem');
 const { Cart } = require('./Cart');
+const { Restaurant } = require('./Restaurant');
 const { RestaurantTable, TABLE_LOCATIONS, TABLE_STATUSES } = require('./RestaurantTable');
 const { TableBooking, TABLE_BOOKING_STATUSES } = require('./TableBooking');
 const { RestaurantOrder, ORDER_STATUSES, ORDER_TYPES, ORDER_PAYMENT_STATUSES } = require('./RestaurantOrder');
@@ -30,6 +31,7 @@ module.exports = {
   FoodItem,
   SPICE_LEVELS,
   Cart,
+  Restaurant,
   RestaurantTable,
   TABLE_LOCATIONS,
   TABLE_STATUSES,

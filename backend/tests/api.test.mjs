@@ -20,6 +20,9 @@ const {
   RoomBooking,
   Category,
   FoodItem,
+  Restaurant,
+  RestaurantTable,
+  TableBooking,
   RestaurantOrder,
   Payment,
   Invoice,
@@ -55,6 +58,9 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
       RoomBooking.deleteMany({}),
       Category.deleteMany({}),
       FoodItem.deleteMany({}),
+      Restaurant.deleteMany({}),
+      RestaurantTable.deleteMany({}),
+      TableBooking.deleteMany({}),
       RestaurantOrder.deleteMany({}),
       Payment.deleteMany({}),
       Invoice.deleteMany({}),
@@ -63,7 +69,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
 
     await Setting.create({
       key: 'global',
-      taxRate: 12,
+      taxRate: 5,
       cancellationCutoffHours: 24,
       coupons: [
         {
@@ -221,7 +227,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .send({
           roomId: room1._id,
           checkIn: '2027-04-01',
-          checkOut: '2027-04-03', // 2 nights * 5000 = 10000 + 12% GST = 11200
+          checkOut: '2027-04-03', // 2 nights * 5000 = 10000 + 5% GST = 10500
           guests: 2,
         });
       expect(bookingRes.status).toBe(201);
@@ -235,7 +241,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
           referenceId: bookingId,
         });
       expect(createPayRes.status).toBe(201);
-      expect(createPayRes.body.data.payment.amount).toBe(11200);
+      expect(createPayRes.body.data.payment.amount).toBe(10500);
       const rzpOrderId = createPayRes.body.data.razorpayOrder.id;
 
       // Attempt forged signature
@@ -387,6 +393,281 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .get('/api/staff')
         .set('Authorization', `Bearer ${tokens.receptionist}`);
       expect(staffRes.status).toBe(403);
+    });
+  });
+
+  describe('4. Past-Date Validation, Restaurants & Table Release on Completion', () => {
+    it('rejects past check-in dates for room bookings and availability checks', async () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      const bookRes = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          roomId: room1._id,
+          checkIn: yesterday,
+          checkOut: tomorrow,
+          guests: 1,
+        });
+      expect(bookRes.status).toBe(400);
+      expect(bookRes.body.message).toMatch(/today or a future date/i);
+
+      const availRes = await request(app).get(
+        `/api/rooms/availability?checkIn=${yesterday}&checkOut=${tomorrow}`
+      );
+      expect(availRes.status).toBe(400);
+    });
+
+    it('lets guests reserve a table at a specific restaurant, rejects past dates, and frees the table after completion', async () => {
+      const rest = await Restaurant.create({
+        name: 'The Saffron Courtyard',
+        slug: 'the-saffron-courtyard',
+        cuisine: 'North Indian',
+        description: 'Signature dining room',
+        location: 'Ground Floor',
+      });
+      const table = await RestaurantTable.create({
+        restaurant: rest._id,
+        tableNumber: 'SC-01',
+        capacity: 4,
+        location: 'Main Dining',
+        status: 'available',
+      });
+
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      // List restaurants
+      const listRes = await request(app).get('/api/restaurants');
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.data).toHaveLength(1);
+      expect(listRes.body.data[0].tableCount).toBe(1);
+
+      // Past reservation date rejected
+      const pastRes = await request(app)
+        .post('/api/tables/book')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          restaurantId: rest._id,
+          tableId: table._id,
+          reservationDate: yesterday,
+          timeSlot: '19:30',
+          partySize: 2,
+        });
+      expect(pastRes.status).toBe(400);
+
+      // Future reservation succeeds
+      const bookRes = await request(app)
+        .post('/api/tables/book')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          restaurantId: rest._id,
+          tableId: table._id,
+          reservationDate: tomorrow,
+          timeSlot: '19:30',
+          partySize: 2,
+        });
+      expect(bookRes.status).toBe(201);
+      expect(String(bookRes.body.data.restaurant._id)).toBe(String(rest._id));
+      const bookingId = bookRes.body.data._id;
+
+      // Seat guest -> table becomes occupied
+      const seatRes = await request(app)
+        .put(`/api/tables/bookings/${bookingId}/status`)
+        .set('Authorization', `Bearer ${tokens.manager}`)
+        .send({ status: 'Seated' });
+      expect(seatRes.status).toBe(200);
+      expect(seatRes.body.data.table.status).toBe('occupied');
+
+      // Complete reservation -> table becomes available again
+      const completeRes = await request(app)
+        .put(`/api/tables/bookings/${bookingId}/status`)
+        .set('Authorization', `Bearer ${tokens.manager}`)
+        .send({ status: 'Completed' });
+      expect(completeRes.status).toBe(200);
+      expect(completeRes.body.data.table.status).toBe('available');
+
+      const dbTable = await RestaurantTable.findById(table._id);
+      expect(dbTable.status).toBe('available');
+
+      // Slot is available again in GET /api/tables
+      const slotCheck = await request(app).get(
+        `/api/tables?restaurantId=${rest._id}&date=${tomorrow}&timeSlot=19:30&partySize=2`
+      );
+      expect(slotCheck.status).toBe(200);
+      expect(slotCheck.body.data[0].isAvailableForSlot).toBe(true);
+    });
+
+    it('applies location pricing to rooms and food orders with 5% GST', async () => {
+      const locsRes = await request(app).get('/api/locations');
+      expect(locsRes.status).toBe(200);
+      expect(locsRes.body.data.taxRate).toBe(5);
+      expect(locsRes.body.data.locations.length).toBeGreaterThanOrEqual(5);
+
+      // Room list in Goa (1.15x): 5000 -> 5750
+      const goaRooms = await request(app).get('/api/rooms?location=goa');
+      expect(goaRooms.status).toBe(200);
+      expect(goaRooms.body.data[0].nightlyPrice).toBe(5750);
+
+      // Room booking in Goa: 2 nights * 5750 = 11500 + 5% GST (575) = 12075
+      const goaBooking = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          roomId: room1._id,
+          checkIn: '2027-06-10',
+          checkOut: '2027-06-12',
+          guests: 2,
+          location: 'goa',
+        });
+      expect(goaBooking.status).toBe(201);
+      expect(goaBooking.body.data.location).toBe('goa');
+      expect(goaBooking.body.data.pricePerNight).toBe(5750);
+      expect(goaBooking.body.data.taxRate).toBe(5);
+      expect(goaBooking.body.data.taxAmount).toBe(575);
+      expect(goaBooking.body.data.totalAmount).toBe(12075);
+
+      // Food order in Bengaluru (0.9x): 600 -> 540 * 2 = 1080 + 5% GST (54) = 1134
+      const blrOrder = await request(app)
+        .post('/api/orders')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          location: 'bengaluru',
+          orderType: 'takeaway',
+          items: [{ foodItemId: food1._id, quantity: 2 }],
+        });
+      expect(blrOrder.status).toBe(201);
+      expect(blrOrder.body.data.location).toBe('bengaluru');
+      expect(blrOrder.body.data.items[0].price).toBe(540);
+      expect(blrOrder.body.data.taxRate).toBe(5);
+      expect(blrOrder.body.data.taxAmount).toBe(54);
+      expect(blrOrder.body.data.totalAmount).toBe(1134);
+    });
+  });
+
+  describe('5. Admin Controls — Unique Photos, Booking/Cart Blocks & Monthly Profit/Loss', () => {
+    it('prevents duplicate photos across rooms and menu items', async () => {
+      const sharedUrl = 'https://images.unsplash.com/photo-unique-test-99999';
+
+      const roomRes = await request(app)
+        .post('/api/rooms')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({
+          roomNumber: '501',
+          title: 'Unique Photo Suite',
+          category: 'Deluxe',
+          description: 'Suite with unique image',
+          nightlyPrice: 7000,
+          capacity: 2,
+          images: [sharedUrl],
+        });
+      expect(roomRes.status).toBe(201);
+
+      // Same photo on another room -> rejected
+      const dupRoomRes = await request(app)
+        .post('/api/rooms')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({
+          roomNumber: '502',
+          title: 'Duplicate Photo Suite',
+          category: 'Deluxe',
+          description: 'Tries to reuse photo',
+          nightlyPrice: 7000,
+          capacity: 2,
+          images: [sharedUrl],
+        });
+      expect(dupRoomRes.status).toBe(400);
+
+      // Same photo on a food item -> rejected
+      const dupFoodRes = await request(app)
+        .post('/api/foods')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({
+          name: 'Reused Photo Dish',
+          description: 'Tries to reuse room photo',
+          price: 450,
+          category: category1._id,
+          image: sharedUrl,
+        });
+      expect(dupFoodRes.status).toBe(400);
+    });
+
+    it('blocks admin accounts from booking rooms, adding to cart, and placing orders', async () => {
+      const bookRes = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({
+          roomId: room1._id,
+          checkIn: '2027-07-01',
+          checkOut: '2027-07-03',
+          guests: 1,
+        });
+      expect(bookRes.status).toBe(403);
+
+      const cartRes = await request(app)
+        .post('/api/cart/items')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({ foodItemId: food1._id, quantity: 1 });
+      expect(cartRes.status).toBe(403);
+
+      const orderRes = await request(app)
+        .post('/api/orders')
+        .set('Authorization', `Bearer ${tokens.admin}`)
+        .send({ orderType: 'dine_in', items: [{ foodItemId: food1._id, quantity: 1 }] });
+      expect(orderRes.status).toBe(403);
+    });
+
+    it('exposes monthly profit/loss vs staff salaries exclusively to admin', async () => {
+      const adminUser = await User.findOne({ email: 'admin@test.com' });
+      const mgrUser = await User.findOne({ email: 'manager@test.com' });
+
+      await Staff.create([
+        {
+          user: adminUser._id,
+          employeeId: 'EMP-T1',
+          role: 'admin',
+          department: 'Executive',
+          salary: 100000,
+          status: 'active',
+        },
+        {
+          user: mgrUser._id,
+          employeeId: 'EMP-T2',
+          role: 'restaurant_manager',
+          department: 'Dining',
+          salary: 50000,
+          status: 'active',
+        },
+      ]);
+
+      await Payment.create({
+        user: customerUser._id,
+        referenceType: 'restaurant_order',
+        referenceId: new mongoose.Types.ObjectId(),
+        razorpayOrderId: 'order_pl_test_1',
+        razorpayPaymentId: 'pay_pl_test_1',
+        amount: 20000,
+        status: 'Paid',
+        paidAt: new Date(),
+      });
+
+      // Admin sees full profit/loss vs salaries
+      const adminDash = await request(app)
+        .get('/api/reports/dashboard')
+        .set('Authorization', `Bearer ${tokens.admin}`);
+      expect(adminDash.status).toBe(200);
+      expect(adminDash.body.data.adminFinancials).toBeTruthy();
+      expect(adminDash.body.data.adminFinancials.monthlyStaffSalaries).toBe(150000);
+      expect(adminDash.body.data.adminFinancials.monthlyNetProfit).toBe(-130000);
+      expect(adminDash.body.data.adminFinancials.profitStatus).toBe('Loss');
+
+      // Manager does NOT see adminFinancials
+      const mgrDash = await request(app)
+        .get('/api/reports/dashboard')
+        .set('Authorization', `Bearer ${tokens.manager}`);
+      expect(mgrDash.status).toBe(200);
+      expect(mgrDash.body.data.adminFinancials).toBeUndefined();
     });
   });
 });

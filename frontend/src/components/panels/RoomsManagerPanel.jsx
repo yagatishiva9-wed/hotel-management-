@@ -131,8 +131,8 @@ export const RoomsManagerPanel = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-serif text-xl font-bold text-navy">Room Inventory ({rooms.length})</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">Room Inventory ({rooms.length})</h2>
         <button type="button" onClick={() => openModal()} className="btn-primary py-2 text-xs">
           <Plus className="h-4 w-4" /> Add Room
         </button>
@@ -186,7 +186,7 @@ export const RoomsManagerPanel = () => {
         title={editingRoom ? `Edit Room ${editingRoom.roomNumber}` : 'Add New Room'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="text"
               required
@@ -223,7 +223,7 @@ export const RoomsManagerPanel = () => {
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             className="input-field"
           />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <input
               type="number"
               required
@@ -265,11 +265,14 @@ export const RoomsManagerPanel = () => {
           <div className="space-y-2">
             <input
               type="text"
-              placeholder="Image URL"
+              placeholder="Unique Image URL"
               value={form.imageUrl}
               onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
               className="input-field"
             />
+            <p className="text-[11px] text-navy/55">
+              Each room and menu item must use a unique photo.
+            </p>
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-gold-dark hover:underline">
               <Upload className="h-3.5 w-3.5" />
               {uploading ? 'Uploading...' : 'Or upload room image'}

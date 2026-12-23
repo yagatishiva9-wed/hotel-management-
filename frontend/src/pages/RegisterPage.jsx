@@ -52,8 +52,8 @@ export const RegisterPage = () => {
   };
 
   return (
-    <div className="mx-auto flex min-h-[82vh] max-w-lg items-center px-4 py-12">
-      <div className="card-surface w-full p-8">
+    <div className="mx-auto flex min-h-[75vh] max-w-lg items-center px-4 py-8 sm:py-12">
+      <div className="card-surface w-full p-5 sm:p-8">
         <div className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-navy text-gold">
             <Hotel className="h-6 w-6" />

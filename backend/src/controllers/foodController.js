@@ -1,9 +1,23 @@
 const { FoodItem, Category } = require('../models');
 const { AppError, sendSuccess } = require('../utils/apiResponse');
+const { applyLocationPrice, resolveLocation } = require('../utils/locations');
+const { assertUniqueMediaUrls } = require('../utils/imageUniqueness');
+
+const decorateFoodPrice = (food, locationParam) => {
+  const obj = typeof food.toObject === 'function' ? food.toObject() : { ...food };
+  if (!locationParam) return obj;
+  const loc = resolveLocation(locationParam);
+  return {
+    ...obj,
+    basePrice: obj.price,
+    price: applyLocationPrice(obj.price, loc.code),
+    location: loc.code,
+  };
+};
 
 const getFoods = async (req, res, next) => {
   try {
-    const { category, search, isVegetarian, availableOnly, spiceLevel } = req.query;
+    const { category, search, isVegetarian, availableOnly, spiceLevel, location } = req.query;
     const filter = {};
 
     if (category && category !== 'All') filter.category = category;
@@ -21,7 +35,11 @@ const getFoods = async (req, res, next) => {
       .populate('category', 'name slug')
       .sort({ createdAt: -1 });
 
-    return sendSuccess(res, foods, 'Food items retrieved successfully');
+    return sendSuccess(
+      res,
+      foods.map((f) => decorateFoodPrice(f, location)),
+      'Food items retrieved successfully'
+    );
   } catch (err) {
     next(err);
   }
@@ -33,7 +51,7 @@ const getFoodById = async (req, res, next) => {
     if (!food) {
       return next(new AppError('Food item not found.', 404));
     }
-    return sendSuccess(res, food, 'Food item retrieved successfully');
+    return sendSuccess(res, decorateFoodPrice(food, req.query.location), 'Food item retrieved successfully');
   } catch (err) {
     next(err);
   }
@@ -59,12 +77,17 @@ const createFood = async (req, res, next) => {
       return next(new AppError('Referenced category does not exist.', 404));
     }
 
+    const cleanImage = String(image || '').trim();
+    if (cleanImage) {
+      await assertUniqueMediaUrls([cleanImage]);
+    }
+
     const food = await FoodItem.create({
       name: name.trim(),
       description: description.trim(),
       price: Number(price),
       category,
-      image: image || '',
+      image: cleanImage,
       isAvailable: isAvailable !== undefined ? isAvailable : true,
       isVegetarian: Boolean(isVegetarian),
       spiceLevel: spiceLevel || 'Mild',
@@ -104,6 +127,13 @@ const updateFood = async (req, res, next) => {
       const cat = await Category.findById(updates.category);
       if (!cat) {
         return next(new AppError('Referenced category does not exist.', 404));
+      }
+    }
+
+    if (updates.image !== undefined) {
+      updates.image = String(updates.image || '').trim();
+      if (updates.image) {
+        await assertUniqueMediaUrls([updates.image], { excludeFoodId: req.params.id });
       }
     }
 

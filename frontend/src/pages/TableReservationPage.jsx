@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Calendar, Clock, MapPin, Users } from 'lucide-react';
-import { tablesApi } from '../services/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Star,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { restaurantsApi, tablesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { formatDate } from '../utils/formatters';
+import {
+  addDaysToISODate,
+  formatDate,
+  getTodayLocalISO,
+} from '../utils/formatters';
 import { StatusBadge } from '../components/StatusBadge';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 const TIME_SLOTS = ['12:30', '13:30', '18:30', '19:30', '20:30', '21:30'];
 
@@ -13,9 +26,16 @@ export const TableReservationPage = () => {
   const { isAuthenticated, user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-  const [date, setDate] = useState(tomorrow);
+  const todayISO = getTodayLocalISO();
+  const defaultDate = addDaysToISODate(todayISO, 1);
+
+  const [restaurants, setRestaurants] = useState([]);
+  const [loadingRestaurants, setLoadingRestaurants] = useState(true);
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState('');
+
+  const [date, setDate] = useState(defaultDate);
   const [timeSlot, setTimeSlot] = useState('19:30');
   const [partySize, setPartySize] = useState(2);
   const [selectedTableId, setSelectedTableId] = useState('');
@@ -27,14 +47,53 @@ export const TableReservationPage = () => {
   const [myBookings, setMyBookings] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const loadTables = useCallback(async () => {
+  const loadRestaurants = useCallback(async () => {
+    setLoadingRestaurants(true);
     try {
-      const data = await tablesApi.getAll({ date, timeSlot, partySize });
+      const data = await restaurantsApi.getAll();
+      setRestaurants(data);
+      const queryParam = searchParams.get('restaurant');
+      if (queryParam) {
+        const matched = data.find(
+          (r) => r._id === queryParam || r.slug === queryParam
+        );
+        if (matched) {
+          setSelectedRestaurantId(matched._id);
+          return;
+        }
+      }
+      if (data.length > 0) {
+        setSelectedRestaurantId((prev) => prev || data[0]._id);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLoadingRestaurants(false);
+    }
+  }, [searchParams, toast]);
+
+  useEffect(() => {
+    loadRestaurants();
+  }, [loadRestaurants]);
+
+  const selectedRestaurant = useMemo(
+    () => restaurants.find((r) => r._id === selectedRestaurantId) || null,
+    [restaurants, selectedRestaurantId]
+  );
+
+  const loadTables = useCallback(async () => {
+    if (!date) return;
+    try {
+      const params = { date, timeSlot, partySize };
+      if (selectedRestaurantId) {
+        params.restaurantId = selectedRestaurantId;
+      }
+      const data = await tablesApi.getAll(params);
       setTables(data);
     } catch (err) {
       toast.error(err.message);
     }
-  }, [date, timeSlot, partySize, toast]);
+  }, [date, timeSlot, partySize, selectedRestaurantId, toast]);
 
   const loadMyBookings = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -47,8 +106,10 @@ export const TableReservationPage = () => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    loadTables();
-  }, [loadTables]);
+    if (!loadingRestaurants) {
+      loadTables();
+    }
+  }, [loadTables, loadingRestaurants]);
 
   useEffect(() => {
     loadMyBookings();
@@ -58,15 +119,40 @@ export const TableReservationPage = () => {
     }
   }, [loadMyBookings, user]);
 
+  const handleSelectRestaurant = (restaurant) => {
+    setSelectedRestaurantId(restaurant._id);
+    setSelectedTableId('');
+    setSearchParams({ restaurant: restaurant.slug || restaurant._id });
+  };
+
+  const handleDateChange = (val) => {
+    if (val && val < todayISO) {
+      toast.error('Please select today or a future date.');
+      setDate(todayISO);
+      return;
+    }
+    setDate(val);
+    setSelectedTableId('');
+  };
+
   const handleBookTable = async (e) => {
     e.preventDefault();
     if (!isAuthenticated) {
       toast.info('Please sign in to reserve a table.');
       return navigate('/login');
     }
+    if (!date || date < todayISO) {
+      toast.error('Reservation date must be today or a future date.');
+      return;
+    }
+    if (restaurants.length > 0 && !selectedRestaurantId) {
+      toast.error('Please select a restaurant first.');
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await tablesApi.book({
+        restaurantId: selectedRestaurantId || undefined,
         tableId: selectedTableId || undefined,
         reservationDate: date,
         timeSlot,
@@ -75,7 +161,11 @@ export const TableReservationPage = () => {
         guestPhone,
         specialRequests,
       });
-      toast.success(`Table ${created.table?.tableNumber} reserved (${created.reservationNumber})!`);
+      toast.success(
+        `Table ${created.table?.tableNumber} reserved at ${
+          created.restaurant?.name || selectedRestaurant?.name || 'our restaurant'
+        } (${created.reservationNumber})!`
+      );
       setSpecialRequests('');
       setSelectedTableId('');
       loadTables();
@@ -90,7 +180,7 @@ export const TableReservationPage = () => {
   const handleCancel = async (id) => {
     try {
       await tablesApi.updateBookingStatus(id, 'Cancelled');
-      toast.success('Reservation cancelled');
+      toast.success('Reservation cancelled and table released');
       loadTables();
       loadMyBookings();
     } catch (err) {
@@ -98,50 +188,185 @@ export const TableReservationPage = () => {
     }
   };
 
+  if (loadingRestaurants) {
+    return <LoadingSpinner fullScreen label="Loading restaurants..." />;
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="max-w-2xl">
+    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
           Fine Dining Concierge
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-bold text-navy sm:text-4xl">
-          Reserve a Table
+        <h1 className="mt-1 font-serif text-2xl font-bold text-navy sm:text-4xl">
+          Choose a Restaurant &amp; Reserve a Table
         </h1>
-        <p className="mt-2 text-sm text-navy/70">
-          Choose your preferred seating area—Main Dining, Patio, Rooftop, or Private Lounge.
+        <p className="mt-1.5 text-sm text-navy/70">
+          Select one of our signature dining venues below, pick today or a future date, and book your preferred table.
         </p>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
+      {/* Restaurant Selector Grid */}
+      {restaurants.length > 0 && (
+        <section className="mt-6 sm:mt-8" aria-label="Select a restaurant">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {restaurants.map((rest) => {
+              const isSelected = rest._id === selectedRestaurantId;
+              return (
+                <button
+                  key={rest._id}
+                  type="button"
+                  onClick={() => handleSelectRestaurant(rest)}
+                  className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition ${
+                    isSelected
+                      ? 'border-gold bg-white shadow-lg ring-2 ring-gold'
+                      : 'border-navy/10 bg-white hover:border-navy/30 hover:shadow-md'
+                  }`}
+                >
+                  <div className="relative h-36 w-full overflow-hidden bg-sand">
+                    <img
+                      src={
+                        rest.image ||
+                        'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'
+                      }
+                      alt={rest.name}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-navy/85 px-2.5 py-0.5 text-[10px] font-semibold text-gold backdrop-blur">
+                      {rest.priceRange}
+                    </span>
+                    {isSelected && (
+                      <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[10px] font-bold text-navy shadow">
+                        <CheckCircle2 className="h-3 w-3" /> Selected
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-serif text-base font-bold text-navy">
+                        {rest.name}
+                      </h2>
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-gold-dark">
+                        <Star className="h-3.5 w-3.5 fill-gold text-gold" />
+                        {Number(rest.rating || 4.7).toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-semibold text-gold-dark">
+                      {rest.cuisine}
+                    </p>
+                    <p className="mt-1.5 line-clamp-2 text-xs text-navy/70">
+                      {rest.description}
+                    </p>
+                    <div className="mt-auto space-y-1 pt-3 text-[11px] text-navy/60">
+                      <p className="flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0 text-gold-dark" />
+                        <span className="truncate">{rest.location}</span>
+                      </p>
+                      <p className="flex items-center gap-1">
+                        <Clock className="h-3 w-3 shrink-0 text-gold-dark" />
+                        <span>{rest.openingHours}</span>
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Selected Restaurant Banner + Form & Table Picker */}
+      {selectedRestaurant && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/30 bg-sand/60 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy text-gold">
+              <UtensilsCrossed className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-dark">
+                Reserving at
+              </p>
+              <p className="font-serif text-lg font-bold text-navy">
+                {selectedRestaurant.name}{' '}
+                <span className="font-sans text-xs font-medium text-navy/60">
+                  • {selectedRestaurant.location}
+                </span>
+              </p>
+            </div>
+          </div>
+          {selectedRestaurant.specialties?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {selectedRestaurant.specialties.slice(0, 3).map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-navy/10 bg-white px-2.5 py-0.5 text-[11px] font-medium text-navy/80"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-3">
         {/* Form */}
-        <form onSubmit={handleBookTable} className="card-surface p-6 space-y-4 h-fit">
+        <form onSubmit={handleBookTable} className="card-surface h-fit space-y-4 p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-navy">Reservation Details</h2>
+
+          {restaurants.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+                Restaurant
+              </label>
+              <select
+                value={selectedRestaurantId}
+                onChange={(e) => {
+                  const chosen = restaurants.find((r) => r._id === e.target.value);
+                  if (chosen) handleSelectRestaurant(chosen);
+                }}
+                className="input-field mt-1"
+                required
+              >
+                {restaurants.map((r) => (
+                  <option key={r._id} value={r._id}>
+                    {r.name} — {r.cuisine}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
-              Date
+              Date (Today or Future)
             </label>
             <div className="relative mt-1">
-              <Calendar className="absolute left-3 top-3 h-4 w-4 text-gold-dark" />
+              <Calendar className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
               <input
                 type="date"
+                min={todayISO}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => handleDateChange(e.target.value)}
                 required
                 className="input-field pl-9"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Time Slot
               </label>
               <div className="relative mt-1">
-                <Clock className="absolute left-3 top-3 h-4 w-4 text-gold-dark" />
+                <Clock className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
                 <select
                   value={timeSlot}
-                  onChange={(e) => setTimeSlot(e.target.value)}
+                  onChange={(e) => {
+                    setTimeSlot(e.target.value);
+                    setSelectedTableId('');
+                  }}
                   className="input-field pl-9"
                 >
                   {TIME_SLOTS.map((slot) => (
@@ -152,15 +377,18 @@ export const TableReservationPage = () => {
                 </select>
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Party Size
               </label>
               <div className="relative mt-1">
-                <Users className="absolute left-3 top-3 h-4 w-4 text-gold-dark" />
+                <Users className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
                 <select
                   value={partySize}
-                  onChange={(e) => setPartySize(Number(e.target.value))}
+                  onChange={(e) => {
+                    setPartySize(Number(e.target.value));
+                    setSelectedTableId('');
+                  }}
                   className="input-field pl-9"
                 >
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
@@ -213,67 +441,86 @@ export const TableReservationPage = () => {
             />
           </div>
 
-          <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
-            {submitting
-              ? 'Reserving...'
-              : selectedTableId
-              ? 'Confirm Selected Table'
-              : 'Auto-Assign Best Available Table'}
-          </button>
+          {user?.role === 'admin' ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-800">
+              Admin preview mode — table reservation disabled.
+            </div>
+          ) : (
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+              {submitting
+                ? 'Reserving...'
+                : selectedTableId
+                ? 'Confirm Selected Table'
+                : 'Auto-Assign Best Available Table'}
+            </button>
+          )}
         </form>
 
         {/* Table Picker + My Reservations */}
-        <div className="lg:col-span-2 space-y-8">
-          <div className="card-surface p-6">
-            <h2 className="font-serif text-xl font-bold text-navy">
-              Live Table Availability ({date} at {timeSlot})
+        <div className="space-y-6 sm:space-y-8 lg:col-span-2">
+          <div className="card-surface p-4 sm:p-6">
+            <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
+              Live Table Availability
+              {selectedRestaurant ? ` — ${selectedRestaurant.name}` : ''} ({date} at {timeSlot})
             </h2>
             <p className="mt-1 text-xs text-navy/60">
               Click an available table to select it, or leave unselected for smart auto-assignment.
             </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-              {tables.map((t) => {
-                const available = t.isAvailableForSlot !== false;
-                const isSelected = selectedTableId === t._id;
-                return (
-                  <button
-                    key={t._id}
-                    type="button"
-                    disabled={!available}
-                    onClick={() => setSelectedTableId(isSelected ? '' : t._id)}
-                    className={`rounded-xl border p-4 text-left transition ${
-                      !available
-                        ? 'border-navy/10 bg-slate-100 opacity-55 cursor-not-allowed'
-                        : isSelected
-                        ? 'border-gold bg-gold/15 ring-2 ring-gold'
-                        : 'border-navy/15 bg-white hover:border-navy'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-serif text-lg font-bold text-navy">{t.tableNumber}</span>
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          available ? 'text-emerald-700' : 'text-rose-600'
-                        }`}
-                      >
-                        {available ? 'Available' : 'Booked'}
-                      </span>
-                    </div>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-navy/70">
-                      <MapPin className="h-3.5 w-3.5 text-gold-dark" /> {t.location}
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-navy/70">
-                      <Users className="h-3.5 w-3.5 text-gold-dark" /> Seats up to {t.capacity}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+            {tables.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-dashed border-navy/15 p-8 text-center text-sm text-navy/60">
+                No tables match a party of {partySize} at this restaurant. Try adjusting the party size or selecting another restaurant.
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 md:grid-cols-3">
+                {tables.map((t) => {
+                  const available = t.isAvailableForSlot !== false;
+                  const isSelected = selectedTableId === t._id;
+                  return (
+                    <button
+                      key={t._id}
+                      type="button"
+                      disabled={!available}
+                      onClick={() => setSelectedTableId(isSelected ? '' : t._id)}
+                      className={`rounded-xl border p-3 text-left transition sm:p-4 ${
+                        !available
+                          ? 'cursor-not-allowed border-navy/10 bg-slate-100 opacity-55'
+                          : isSelected
+                          ? 'border-gold bg-gold/15 ring-2 ring-gold'
+                          : 'border-navy/15 bg-white hover:border-navy'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="font-serif text-base font-bold text-navy sm:text-lg">
+                          {t.tableNumber}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold sm:text-[11px] ${
+                            available ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
+                        >
+                          {available ? 'Available' : t.status === 'maintenance' ? 'Maintenance' : 'Booked'}
+                        </span>
+                      </div>
+                      <p className="mt-1 flex items-center gap-1 text-[11px] text-navy/70 sm:text-xs">
+                        <MapPin className="h-3 w-3 shrink-0 text-gold-dark sm:h-3.5 sm:w-3.5" />
+                        <span className="truncate">{t.location}</span>
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-navy/70 sm:text-xs">
+                        <Users className="h-3 w-3 shrink-0 text-gold-dark sm:h-3.5 sm:w-3.5" /> Up to{' '}
+                        {t.capacity}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {isAuthenticated && (
-            <div className="card-surface p-6">
-              <h2 className="font-serif text-xl font-bold text-navy">My Table Reservations</h2>
+            <div className="card-surface p-4 sm:p-6">
+              <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
+                My Table Reservations
+              </h2>
               {myBookings.length === 0 ? (
                 <p className="mt-3 text-sm text-navy/60">No table reservations yet.</p>
               ) : (
@@ -281,14 +528,17 @@ export const TableReservationPage = () => {
                   {myBookings.map((b) => (
                     <div
                       key={b._id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy/10 p-4"
+                      className="flex flex-col gap-3 rounded-xl border border-navy/10 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-navy">{b.reservationNumber}</span>
                           <StatusBadge status={b.status} />
                         </div>
-                        <p className="mt-1 text-xs text-navy/70">
+                        <p className="mt-1 text-xs font-semibold text-gold-dark">
+                          {b.restaurant?.name || 'Grand Horizon Dining'}
+                        </p>
+                        <p className="mt-0.5 text-xs text-navy/70">
                           {formatDate(b.reservationDate)} at {b.timeSlot} • Table{' '}
                           {b.table?.tableNumber} ({b.table?.location}) • {b.partySize} guests
                         </p>
@@ -297,7 +547,7 @@ export const TableReservationPage = () => {
                         <button
                           type="button"
                           onClick={() => handleCancel(b._id)}
-                          className="btn-outline py-1.5 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+                          className="btn-outline w-full border-rose-200 py-1.5 text-xs text-rose-700 hover:bg-rose-50 sm:w-auto"
                         >
                           Cancel
                         </button>

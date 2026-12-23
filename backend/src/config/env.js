@@ -15,6 +15,6 @@ module.exports = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
-  defaultTaxRate: parseFloat(process.env.DEFAULT_TAX_RATE || '12'),
+  defaultTaxRate: parseFloat(process.env.DEFAULT_TAX_RATE || '5'),
   cancellationCutoffHours: parseInt(process.env.BOOKING_CANCELLATION_CUTOFF_HOURS || '24', 10),
 };

@@ -30,6 +30,9 @@ const getCart = async (req, res, next) => {
 
 const addCartItem = async (req, res, next) => {
   try {
+    if (req.user.role === 'admin') {
+      return next(new AppError('Admin accounts cannot add dishes to cart.', 403));
+    }
     const { foodItemId, quantity = 1, notes = '' } = req.body;
     const food = await FoodItem.findById(foodItemId);
     if (!food) {
@@ -65,6 +68,9 @@ const addCartItem = async (req, res, next) => {
 
 const updateCartItem = async (req, res, next) => {
   try {
+    if (req.user.role === 'admin') {
+      return next(new AppError('Admin accounts cannot modify a dining cart.', 403));
+    }
     const { quantity, notes } = req.body;
     const { foodItemId } = req.params;
 

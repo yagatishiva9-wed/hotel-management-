@@ -1,3 +1,21 @@
+export const getTodayLocalISO = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const addDaysToISODate = (dateStr, days) => {
+  const [y, m, d] = (dateStr || getTodayLocalISO()).split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  const ny = dt.getFullYear();
+  const nm = String(dt.getMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+};
+
 export const formatCurrency = (amount) => {
   const num = Number(amount || 0);
   return new Intl.NumberFormat('en-IN', {

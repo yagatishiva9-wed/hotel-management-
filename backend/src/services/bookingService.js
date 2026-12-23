@@ -5,6 +5,7 @@ const { canUseTransactions } = require('../config/db');
 const { AppError } = require('../utils/apiResponse');
 const { nextSequenceNumber, getOrCreateSettings } = require('../utils/sequences');
 const { calculatePricing } = require('../utils/pricing');
+const { applyLocationPrice, resolveLocation } = require('../utils/locations');
 
 // In-process per-room queue so concurrent async requests serialize cleanly
 const roomQueues = new Map();
@@ -60,12 +61,33 @@ const releaseDbRoomLock = async (roomId, token) => {
   );
 };
 
-const parseBookingDates = (checkInInput, checkOutInput) => {
+const isDateBeforeToday = (dateInput, parsedDate) => {
+  const now = new Date();
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().split('-').map(Number);
+    const inputMs = Date.UTC(y, m - 1, day);
+    const todayMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return inputMs < todayMs;
+  }
+  const inputMs = Date.UTC(
+    parsedDate.getUTCFullYear(),
+    parsedDate.getUTCMonth(),
+    parsedDate.getUTCDate()
+  );
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return inputMs < todayUtcMs;
+};
+
+const parseBookingDates = (checkInInput, checkOutInput, { allowPast = false } = {}) => {
   const checkIn = new Date(checkInInput);
   const checkOut = new Date(checkOutInput);
 
   if (Number.isNaN(checkIn.getTime()) || Number.isNaN(checkOut.getTime())) {
     throw new AppError('Invalid check-in or check-out date.', 400);
+  }
+
+  if (!allowPast && isDateBeforeToday(checkInInput, checkIn)) {
+    throw new AppError('Check-in date must be today or a future date.', 400);
   }
 
   // Normalize to start of UTC day for consistent date comparisons
@@ -139,6 +161,7 @@ const createRoomBookingAtomic = async ({
   checkInInput,
   checkOutInput,
   guests,
+  location = 'mumbai',
   specialRequests = '',
   couponCode = '',
   initialStatus = 'Confirmed',
@@ -159,7 +182,9 @@ const createRoomBookingAtomic = async ({
     );
   }
 
-  const subtotal = room.nightlyPrice * nights;
+  const resolvedLoc = resolveLocation(location);
+  const effectivePricePerNight = applyLocationPrice(room.nightlyPrice, resolvedLoc.code);
+  const subtotal = effectivePricePerNight * nights;
   const pricing = await calculatePricing({ subtotal, couponCode });
 
   return runWithRoomLockAndTx(room._id, async (session) => {
@@ -185,8 +210,9 @@ const createRoomBookingAtomic = async ({
       checkOut,
       nights,
       guests: Number(guests),
-      pricePerNight: room.nightlyPrice,
+      pricePerNight: effectivePricePerNight,
       subtotal: pricing.subtotal,
+      location: resolvedLoc.code,
       taxRate: pricing.taxRate,
       taxAmount: pricing.taxAmount,
       discountAmount: pricing.discountAmount,

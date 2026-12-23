@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { cartApi } from '../services/api';
 import { useAuth } from './AuthContext';
+import { useLocationPricing } from './LocationContext';
 
 const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
+  const { getAdjustedPrice } = useLocationPricing();
   const [cart, setCart] = useState({ items: [] });
   const [loading, setLoading] = useState(false);
 
@@ -61,10 +63,10 @@ export const CartProvider = ({ children }) => {
   const subtotal = useMemo(
     () =>
       (cart?.items || []).reduce(
-        (sum, i) => sum + (i.foodItem?.price || 0) * (i.quantity || 0),
+        (sum, i) => sum + getAdjustedPrice(i.foodItem?.price || 0) * (i.quantity || 0),
         0
       ),
-    [cart]
+    [cart, getAdjustedPrice]
   );
 
   return (

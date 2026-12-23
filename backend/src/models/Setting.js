@@ -46,7 +46,7 @@ const settingSchema = new mongoose.Schema(
     },
     taxRate: {
       type: Number,
-      default: 12,
+      default: 5,
       min: 0,
       max: 50,
     },

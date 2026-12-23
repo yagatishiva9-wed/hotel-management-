@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CreditCard, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { CreditCard, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useLocationPricing } from '../context/LocationContext';
+import { groupLocationsByRegion } from '../utils/locations';
 import { useToast } from '../context/ToastContext';
 import { bookingsApi, ordersApi, paymentsApi, tablesApi } from '../services/api';
 import { formatCurrency } from '../utils/formatters';
@@ -10,7 +12,9 @@ import { RazorpayModal } from '../components/RazorpayModal';
 
 export const CartPage = () => {
   const { cart, subtotal, updateItem, removeItem, clearCart, fetchCart } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const { locations, locationCode, selectedLocation, setLocationCode, taxRate, getAdjustedPrice } =
+    useLocationPricing();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -43,7 +47,7 @@ export const CartPage = () => {
   }, [isAuthenticated]);
 
   const items = cart?.items || [];
-  const taxEstimate = subtotal * 0.12;
+  const taxEstimate = (subtotal * taxRate) / 100;
 
   const handlePlaceOrder = async (payNow) => {
     if (!isAuthenticated) {
@@ -59,6 +63,7 @@ export const CartPage = () => {
       const order = await ordersApi.create({
         fromCart: true,
         orderType,
+        location: locationCode,
         tableId: orderType === 'dine_in' && tableId ? tableId : undefined,
         roomBookingId: orderType === 'room_service' ? roomBookingId : undefined,
         couponCode,
@@ -99,11 +104,26 @@ export const CartPage = () => {
     );
   }
 
+  if (user?.role === 'admin') {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center">
+        <ShoppingBag className="mx-auto h-12 w-12 text-navy/30" />
+        <h1 className="mt-4 font-serif text-3xl font-bold text-navy">Admin View Only</h1>
+        <p className="mt-2 text-sm text-navy/60">
+          Admin accounts cannot add dishes to cart or place restaurant orders.
+        </p>
+        <Link to="/admin" className="btn-primary mt-6">
+          Back to Admin Dashboard
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-navy">Dining Cart & Checkout</h1>
+          <h1 className="font-serif text-2xl font-bold text-navy sm:text-3xl">Dining Cart & Checkout</h1>
           <p className="mt-1 text-sm text-navy/60">Review your selections and choose service mode.</p>
         </div>
         {items.length > 0 && (
@@ -118,7 +138,7 @@ export const CartPage = () => {
       </div>
 
       {items.length === 0 ? (
-        <div className="card-surface mt-8 p-12 text-center">
+        <div className="card-surface mt-6 p-8 text-center sm:mt-8 sm:p-12">
           <ShoppingBag className="mx-auto h-12 w-12 text-navy/30" />
           <h2 className="mt-4 font-serif text-2xl font-bold text-navy">Your cart is empty</h2>
           <p className="mt-1 text-sm text-navy/60">
@@ -129,36 +149,36 @@ export const CartPage = () => {
           </Link>
         </div>
       ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-3">
+        <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-3">
           {/* Items */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="space-y-3.5 sm:space-y-4 lg:col-span-2">
             {items.map((item) => {
               const food = item.foodItem;
               return (
                 <div
                   key={food._id}
-                  className="card-surface flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="card-surface flex flex-col gap-3.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4"
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                     <img
                       src={food.image || 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80'}
                       alt={food.name}
-                      className="h-20 w-20 rounded-xl object-cover"
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
                     />
-                    <div>
-                      <h3 className="font-serif text-lg font-bold text-navy">{food.name}</h3>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-serif text-base font-bold text-navy sm:text-lg">{food.name}</h3>
                       <p className="text-sm font-semibold text-gold-dark">
-                        {formatCurrency(food.price)}
+                        {formatCurrency(getAdjustedPrice(food.price))}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                  <div className="flex items-center justify-between gap-3 border-t border-navy/10 pt-3 sm:justify-end sm:gap-4 sm:border-0 sm:pt-0">
                     <div className="flex items-center rounded-lg border border-navy/15 bg-cream">
                       <button
                         type="button"
                         onClick={() => updateItem(food._id, { quantity: item.quantity - 1 })}
-                        className="p-2 text-navy hover:bg-sand"
+                        className="flex h-9 w-9 items-center justify-center text-navy hover:bg-sand"
                         aria-label="Decrease quantity"
                       >
                         <Minus className="h-3.5 w-3.5" />
@@ -167,23 +187,25 @@ export const CartPage = () => {
                       <button
                         type="button"
                         onClick={() => updateItem(food._id, { quantity: item.quantity + 1 })}
-                        className="p-2 text-navy hover:bg-sand"
+                        className="flex h-9 w-9 items-center justify-center text-navy hover:bg-sand"
                         aria-label="Increase quantity"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <span className="w-24 text-right font-bold text-navy">
-                      {formatCurrency(food.price * item.quantity)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeItem(food._id)}
-                      className="text-navy/40 hover:text-rose-600"
-                      aria-label="Remove item"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <span className="text-right font-bold text-navy sm:w-24">
+                        {formatCurrency(getAdjustedPrice(food.price) * item.quantity)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeItem(food._id)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-navy/45 hover:bg-rose-50 hover:text-rose-600"
+                        aria-label="Remove item"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -191,8 +213,32 @@ export const CartPage = () => {
           </div>
 
           {/* Checkout Box */}
-          <div className="card-surface p-6 space-y-4 h-fit">
+          <div className="card-surface h-fit space-y-4 p-4 sm:p-6">
             <h2 className="font-serif text-xl font-bold text-navy">Order Summary</h2>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+                Location ({selectedLocation.priceNote})
+              </label>
+              <div className="relative mt-1">
+                <MapPin className="absolute left-3 top-3 h-4 w-4 text-gold-dark" />
+                <select
+                  value={locationCode}
+                  onChange={(e) => setLocationCode(e.target.value)}
+                  className="input-field pl-9"
+                >
+                  {groupLocationsByRegion(locations).map((group) => (
+                    <optgroup key={group.region} label={group.region}>
+                      {group.items.map((loc) => (
+                        <option key={loc.code} value={loc.code}>
+                          {loc.name} — {loc.priceNote}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
@@ -286,7 +332,7 @@ export const CartPage = () => {
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-navy/75">
-                <span>Estimated GST (12%)</span>
+                <span>Estimated GST ({taxRate}%)</span>
                 <span>{formatCurrency(taxEstimate)}</span>
               </div>
               <div className="flex justify-between border-t border-navy/10 pt-2 text-base font-bold text-navy">

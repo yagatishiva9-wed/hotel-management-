@@ -22,6 +22,8 @@ router.post(
   '/book',
   protect,
   [
+    body('restaurantId').optional({ values: 'falsy' }).isMongoId().withMessage('Invalid restaurantId'),
+    body('tableId').optional({ values: 'falsy' }).isMongoId().withMessage('Invalid tableId'),
     body('reservationDate').isISO8601().withMessage('Valid reservationDate is required'),
     body('timeSlot').trim().notEmpty().withMessage('Time slot is required'),
     body('partySize').isInt({ min: 1, max: 20 }).withMessage('Party size must be 1 to 20'),

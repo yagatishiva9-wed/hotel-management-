@@ -31,6 +31,6 @@ services:
       - key: CLOUDINARY_API_SECRET
         sync: false
       - key: DEFAULT_TAX_RATE
-        value: "12"
+        value: "5"
       - key: BOOKING_CANCELLATION_CUTOFF_HOURS
         value: "24"

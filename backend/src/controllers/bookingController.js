@@ -12,15 +12,19 @@ const createBooking = async (req, res, next) => {
       checkIn,
       checkOut,
       guests,
+      location,
       specialRequests,
       couponCode,
       userId,
       confirmImmediately,
     } = req.body;
 
-    // Staff/Admin may create bookings on behalf of a customer
+    // Staff/Receptionist may create bookings on behalf of a customer; Admin cannot book rooms
+    if (req.user.role === 'admin') {
+      return next(new AppError('Admin accounts cannot book hotel rooms.', 403));
+    }
     const targetUserId =
-      ['admin', 'receptionist'].includes(req.user.role) && userId ? userId : req.user._id;
+      req.user.role === 'receptionist' && userId ? userId : req.user._id;
 
     const initialStatus =
       confirmImmediately === false ? 'Pending' : 'Confirmed';
@@ -31,6 +35,7 @@ const createBooking = async (req, res, next) => {
       checkInInput: checkIn,
       checkOutInput: checkOut,
       guests,
+      location,
       specialRequests,
       couponCode,
       initialStatus,

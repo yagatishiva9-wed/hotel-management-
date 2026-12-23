@@ -83,23 +83,23 @@ export const ReviewsPage = () => {
   if (loading) return <LoadingSpinner fullScreen label="Loading guest reviews..." />;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
             Guest Feedback
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-navy sm:text-4xl">
+          <h1 className="mt-1 font-serif text-2xl font-bold text-navy sm:text-4xl">
             Ratings & Reviews
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {['all', 'room', 'food'].map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setFilterType(t)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition ${
                 filterType === t
                   ? 'bg-navy text-gold'
                   : 'border border-navy/15 bg-white text-navy/75'
@@ -111,9 +111,9 @@ export const ReviewsPage = () => {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-3">
         {/* Submit Form */}
-        <form onSubmit={handleSubmit} className="card-surface p-6 space-y-4 h-fit">
+        <form onSubmit={handleSubmit} className="card-surface h-fit space-y-4 p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-navy">Share Your Experience</h2>
 
           <div>

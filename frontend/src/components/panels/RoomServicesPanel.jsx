@@ -37,8 +37,8 @@ export const RoomServicesPanel = () => {
   if (loading) return <p className="text-sm text-navy/60">Loading room service requests...</p>;
 
   return (
-    <div className="card-surface p-6">
-      <h2 className="font-serif text-xl font-bold text-navy">
+    <div className="card-surface p-4 sm:p-6">
+      <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
         In-House Room Service Requests ({requests.length})
       </h2>
       {requests.length === 0 ? (
@@ -46,8 +46,8 @@ export const RoomServicesPanel = () => {
       ) : (
         <div className="mt-4 divide-y divide-navy/10">
           {requests.map((rs) => (
-            <div key={rs._id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-              <div>
+            <div key={rs._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-navy">{rs.requestNumber}</span>
                   <StatusBadge status={rs.status} />
@@ -61,7 +61,7 @@ export const RoomServicesPanel = () => {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                 <span className="mr-2 font-semibold text-navy">
                   {rs.chargeAmount > 0 ? formatCurrency(rs.chargeAmount) : 'Complimentary'}
                 </span>

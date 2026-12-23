@@ -107,7 +107,7 @@ export const RazorpayModal = ({
           <p className="mt-3 text-2xl font-bold">
             {formatCurrency(paymentSession.payment.amount)}
           </p>
-          <p className="mt-1 text-xs text-white/70">
+          <p className="mt-1 break-all text-xs text-white/70">
             Order ID: {paymentSession.razorpayOrder.id}
           </p>
           {paymentSession.invoice && (

@@ -8,6 +8,7 @@ const {
 const { AppError, sendSuccess } = require('../utils/apiResponse');
 const { nextSequenceNumber } = require('../utils/sequences');
 const { calculatePricing } = require('../utils/pricing');
+const { applyLocationPrice, resolveLocation } = require('../utils/locations');
 
 const ORDER_TRANSITIONS = {
   Pending: ['Confirmed', 'Preparing', 'Cancelled'],
@@ -26,9 +27,12 @@ const createOrder = async (req, res, next) => {
       orderType = 'dine_in',
       tableId,
       roomBookingId,
+      location = 'mumbai',
       specialInstructions = '',
       couponCode = '',
     } = req.body;
+
+    const resolvedLoc = resolveLocation(location);
 
     let rawItems = Array.isArray(bodyItems) ? bodyItems : [];
     if (fromCart) {
@@ -84,11 +88,12 @@ const createOrder = async (req, res, next) => {
         return next(new AppError(`${food.name} is currently out of stock.`, 400));
       }
       const qty = Math.max(1, Number(item.quantity || 1));
-      subtotal += food.price * qty;
+      const unitPrice = applyLocationPrice(food.price, resolvedLoc.code);
+      subtotal += unitPrice * qty;
       orderItems.push({
         foodItem: food._id,
         name: food.name,
-        price: food.price,
+        price: unitPrice,
         quantity: qty,
         notes: item.notes || '',
       });
@@ -105,6 +110,7 @@ const createOrder = async (req, res, next) => {
       roomBooking: roomBookingId || null,
       items: orderItems,
       subtotal: pricing.subtotal,
+      location: resolvedLoc.code,
       taxRate: pricing.taxRate,
       taxAmount: pricing.taxAmount,
       discountAmount: pricing.discountAmount,

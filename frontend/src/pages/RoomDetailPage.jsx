@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, CreditCard, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, Check, CreditCard, ExternalLink, MapPin, ShieldCheck, Users } from 'lucide-react';
+import { HOTEL_LOCATION, NEARBY_PLACES } from '../components/LocationSection';
 import { bookingsApi, paymentsApi, reviewsApi, roomsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLocationPricing } from '../context/LocationContext';
+import { groupLocationsByRegion } from '../utils/locations';
 import { useToast } from '../context/ToastContext';
-import { formatCurrency, formatDate } from '../utils/formatters';
+import {
+  addDaysToISODate,
+  formatCurrency,
+  formatDate,
+  getTodayLocalISO,
+} from '../utils/formatters';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { StarRating } from '../components/StarRating';
 import { StatusBadge } from '../components/StatusBadge';
@@ -14,7 +22,15 @@ export const RoomDetailPage = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const {
+    locations,
+    locationCode,
+    selectedLocation,
+    setLocationCode,
+    taxRate,
+    getAdjustedPrice,
+  } = useLocationPricing();
   const toast = useToast();
 
   const [room, setRoom] = useState(null);
@@ -22,12 +38,27 @@ export const RoomDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [activeImg, setActiveImg] = useState(0);
 
-  const today = new Date();
-  const defaultIn = new Date(today.getTime() + 86400000).toISOString().split('T')[0];
-  const defaultOut = new Date(today.getTime() + 3 * 86400000).toISOString().split('T')[0];
+  const todayISO = getTodayLocalISO();
+  const defaultIn = addDaysToISODate(todayISO, 1);
+  const defaultOut = addDaysToISODate(todayISO, 3);
 
-  const [checkIn, setCheckIn] = useState(searchParams.get('checkIn') || defaultIn);
-  const [checkOut, setCheckOut] = useState(searchParams.get('checkOut') || defaultOut);
+  const paramCheckIn = searchParams.get('checkIn');
+  const initialIn = paramCheckIn && paramCheckIn >= todayISO ? paramCheckIn : defaultIn;
+  const paramCheckOut = searchParams.get('checkOut');
+  const initialOut =
+    paramCheckOut && paramCheckOut > initialIn ? paramCheckOut : addDaysToISODate(initialIn, 2);
+
+  const [checkIn, setCheckIn] = useState(initialIn);
+  const [checkOut, setCheckOut] = useState(initialOut);
+
+  const minCheckOut = addDaysToISODate(checkIn && checkIn >= todayISO ? checkIn : todayISO, 1);
+
+  const handleCheckInChange = (val) => {
+    setCheckIn(val);
+    if (val && checkOut <= val) {
+      setCheckOut(addDaysToISODate(val, 1));
+    }
+  };
   const [guests, setGuests] = useState(Number(searchParams.get('guests')) || 1);
   const [couponCode, setCouponCode] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
@@ -71,6 +102,10 @@ export const RoomDetailPage = () => {
       navigate('/login');
       return;
     }
+    if (checkIn < todayISO) {
+      toast.error('Check-in date must be today or a future date.');
+      return;
+    }
     if (nights < 1) {
       toast.error('Check-out date must be after check-in date.');
       return;
@@ -82,6 +117,7 @@ export const RoomDetailPage = () => {
         checkIn,
         checkOut,
         guests,
+        location: locationCode,
         couponCode,
         specialRequests,
         confirmImmediately: true,
@@ -145,51 +181,52 @@ export const RoomDetailPage = () => {
       ? room.images
       : ['https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80'];
 
-  const estimatedSubtotal = nights * room.nightlyPrice;
-  const estimatedTax = estimatedSubtotal * 0.12;
+  const effectiveNightlyPrice = getAdjustedPrice(room.nightlyPrice);
+  const estimatedSubtotal = nights * effectiveNightlyPrice;
+  const estimatedTax = (estimatedSubtotal * taxRate) / 100;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <Link to="/rooms" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/70 hover:text-navy">
         <ArrowLeft className="h-4 w-4" /> Back to Rooms
       </Link>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-3">
+      <div className="mt-5 grid gap-6 sm:mt-6 sm:gap-10 lg:grid-cols-3">
         {/* Left: Gallery + Details + Reviews */}
-        <div className="lg:col-span-2 space-y-8">
+        <div className="space-y-6 sm:space-y-8 lg:col-span-2">
           <div>
             <div className="overflow-hidden rounded-2xl border border-navy/10 bg-white">
               <img
                 src={images[activeImg]}
                 alt={room.title}
-                className="h-80 w-full object-cover sm:h-[420px]"
+                className="h-56 w-full object-cover sm:h-80 lg:h-[420px]"
               />
             </div>
             {images.length > 1 && (
-              <div className="mt-3 flex gap-3">
+              <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1">
                 {images.map((img, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setActiveImg(i)}
-                    className={`overflow-hidden rounded-xl border-2 transition ${
+                    className={`shrink-0 overflow-hidden rounded-xl border-2 transition ${
                       activeImg === i ? 'border-gold' : 'border-transparent opacity-70'
                     }`}
                   >
-                    <img src={img} alt="" className="h-16 w-24 object-cover" />
+                    <img src={img} alt="" className="h-14 w-20 object-cover sm:h-16 sm:w-24" />
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="card-surface p-6 sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-gold-dark">
+          <div className="card-surface p-4 sm:p-6 lg:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-block rounded-full bg-sand px-3 py-1 text-xs font-semibold text-gold-dark">
                   {room.category} • Room {room.roomNumber} • Floor {room.floor}
                 </span>
-                <h1 className="mt-3 font-serif text-3xl font-bold text-navy">{room.title}</h1>
+                <h1 className="mt-2.5 font-serif text-2xl font-bold text-navy sm:mt-3 sm:text-3xl">{room.title}</h1>
               </div>
               <StatusBadge status={room.status} />
             </div>
@@ -218,8 +255,50 @@ export const RoomDetailPage = () => {
             </div>
           </div>
 
+          {/* Hotel Location & Nearby Highlights */}
+          <div className="card-surface p-4 sm:p-6 lg:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-navy sm:text-2xl">
+                  Location &amp; Nearby Highlights
+                </h2>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-navy/70">
+                  <MapPin className="h-4 w-4 shrink-0 text-gold-dark" />
+                  <span>{HOTEL_LOCATION.fullAddress}</span>
+                </p>
+              </div>
+              <a
+                href={HOTEL_LOCATION.directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-gold-dark hover:underline"
+              >
+                Open in Google Maps <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {NEARBY_PLACES.slice(0, 4).map((place) => (
+                <div
+                  key={place.name}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 bg-cream/60 px-3.5 py-2.5 text-sm"
+                >
+                  <span className="truncate font-medium text-navy">{place.name}</span>
+                  <span className="shrink-0 text-xs font-semibold text-gold-dark">
+                    {place.distance} • {place.travelTime}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Link
+              to="/about#location"
+              className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-navy hover:text-gold-dark hover:underline"
+            >
+              View interactive map &amp; all nearby places →
+            </Link>
+          </div>
+
           {/* Reviews Section */}
-          <div className="card-surface p-6 sm:p-8">
+          <div className="card-surface p-4 sm:p-6 lg:p-8">
             <h2 className="font-serif text-2xl font-bold text-navy">Guest Reviews</h2>
             <div className="mt-4 space-y-4">
               {reviews.length === 0 ? (
@@ -276,27 +355,52 @@ export const RoomDetailPage = () => {
 
         {/* Right: Booking Widget */}
         <div>
-          <div className="card-surface sticky top-24 p-6">
-            <div className="flex items-baseline justify-between border-b border-navy/10 pb-4">
+          <div className="card-surface p-4 sm:p-6 lg:sticky lg:top-24">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-navy/10 pb-4">
               <div>
                 <span className="text-2xl font-bold text-navy">
-                  {formatCurrency(room.nightlyPrice)}
+                  {formatCurrency(effectiveNightlyPrice)}
                 </span>
                 <span className="text-xs text-navy/60"> / night</span>
               </div>
-              <span className="text-xs font-semibold text-emerald-700">12% GST applicable</span>
+              <span className="text-xs font-semibold text-emerald-700">{taxRate}% GST applicable</span>
+            </div>
+
+            <div className="mt-4">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+                Location Pricing
+              </label>
+              <div className="relative mt-1">
+                <MapPin className="absolute left-3 top-3 h-4 w-4 text-gold-dark" />
+                <select
+                  value={locationCode}
+                  onChange={(e) => setLocationCode(e.target.value)}
+                  className="input-field pl-9"
+                >
+                  {groupLocationsByRegion(locations).map((group) => (
+                    <optgroup key={group.region} label={group.region}>
+                      {group.items.map((loc) => (
+                        <option key={loc.code} value={loc.code}>
+                          {loc.name} — {loc.priceNote}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="mt-5 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                     Check-in
                   </label>
                   <input
                     type="date"
+                    min={todayISO}
                     value={checkIn}
-                    onChange={(e) => setCheckIn(e.target.value)}
+                    onChange={(e) => handleCheckInChange(e.target.value)}
                     className="input-field mt-1"
                   />
                 </div>
@@ -306,6 +410,7 @@ export const RoomDetailPage = () => {
                   </label>
                   <input
                     type="date"
+                    min={minCheckOut}
                     value={checkOut}
                     onChange={(e) => setCheckOut(e.target.value)}
                     className="input-field mt-1"
@@ -360,12 +465,12 @@ export const RoomDetailPage = () => {
                 <div className="rounded-xl bg-sand/60 p-4 space-y-2 text-sm">
                   <div className="flex justify-between text-navy/75">
                     <span>
-                      {formatCurrency(room.nightlyPrice)} × {nights} night(s)
+                      {formatCurrency(effectiveNightlyPrice)} × {nights} night(s)
                     </span>
                     <span>{formatCurrency(estimatedSubtotal)}</span>
                   </div>
                   <div className="flex justify-between text-navy/75">
-                    <span>Estimated GST (12%)</span>
+                    <span>Estimated GST ({taxRate}%)</span>
                     <span>{formatCurrency(estimatedTax)}</span>
                   </div>
                   <div className="flex justify-between border-t border-navy/10 pt-2 font-bold text-navy">
@@ -375,7 +480,14 @@ export const RoomDetailPage = () => {
                 </div>
               )}
 
-              {room.status === 'maintenance' ? (
+              {user?.role === 'admin' ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-center text-xs font-semibold text-amber-800">
+                  Admin accounts cannot book hotel rooms.
+                  <Link to="/admin" className="mt-1 block underline">
+                    Go to Admin Dashboard →
+                  </Link>
+                </div>
+              ) : room.status === 'maintenance' ? (
                 <div className="rounded-lg bg-rose-50 p-3 text-center text-xs font-semibold text-rose-700">
                   Suite currently under maintenance
                 </div>

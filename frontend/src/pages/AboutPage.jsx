@@ -1,52 +1,53 @@
 import { Link } from 'react-router-dom';
 import { Award, Clock, Compass, HeartHandshake } from 'lucide-react';
+import { LocationSection } from '../components/LocationSection';
 
 export const AboutPage = () => {
   return (
     <div>
-      <section className="bg-navy py-16 text-white">
+      <section className="bg-navy py-10 text-white sm:py-16">
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
             Our Heritage
           </p>
-          <h1 className="mt-2 font-serif text-4xl font-bold sm:text-5xl">
+          <h1 className="mt-2 font-serif text-3xl font-bold sm:text-5xl">
             Timeless Hospitality, Unified Experience
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-cream/80">
+          <p className="mx-auto mt-3 max-w-2xl text-sm text-cream/80 sm:mt-4 sm:text-base">
             Founded along Mumbai’s historic Marine Promenade, Grand Horizon pairs boutique coastal lodging with an award-winning culinary atelier.
           </p>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="grid items-center gap-10 md:grid-cols-2">
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+        <div className="grid items-center gap-6 sm:gap-10 md:grid-cols-2">
           <img
             src="https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=80"
             alt="Grand Horizon Lobby"
-            className="h-80 w-full rounded-2xl object-cover shadow-soft"
+            className="h-56 w-full rounded-2xl object-cover shadow-soft sm:h-80"
           />
           <div>
-            <h2 className="font-serif text-3xl font-bold text-navy">
+            <h2 className="font-serif text-2xl font-bold text-navy sm:text-3xl">
               One Destination for Stay, Dining & Concierge
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-navy/75">
+            <p className="mt-3 text-sm leading-relaxed text-navy/75 sm:mt-4">
               Whether you are checking in for an executive retreat, hosting a family celebration in our Penthouse Pavilion, or enjoying slow-simmered Awadhi delicacies on our rooftop patio, every touchpoint at Grand Horizon is connected.
             </p>
             <p className="mt-3 text-sm leading-relaxed text-navy/75">
               In-house guests enjoy instant room service, direct culinary billing merged into one unified checkout invoice, and 24-hour front-desk support.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/rooms" className="btn-primary">
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+              <Link to="/rooms" className="btn-primary w-full sm:w-auto">
                 Browse Suites
               </Link>
-              <Link to="/reserve-table" className="btn-outline">
+              <Link to="/reserve-table" className="btn-outline w-full sm:w-auto">
                 Reserve a Table
               </Link>
             </div>
           </div>
         </div>
 
-        <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-4 sm:mt-16 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
           {[
             { icon: Award, title: 'Boutique Craft', desc: 'Handpicked linens, teakwood suites, and attentive concierge service.' },
             { icon: Compass, title: 'Prime Promenade', desc: 'Steps from cultural landmarks, galleries, and coastal walks.' },
@@ -66,6 +67,8 @@ export const AboutPage = () => {
           })}
         </div>
       </section>
+
+      <LocationSection mutedBg />
     </div>
   );
 };

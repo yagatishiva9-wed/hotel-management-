@@ -224,9 +224,9 @@ export const AdminDashboard = () => {
       {activeTab === 'billing' && <BillingPanel />}
 
       {activeTab === 'staff' && (
-        <div className="card-surface p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl font-bold text-navy">
+        <div className="card-surface space-y-5 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
               Staff Directory ({staff.length})
             </h2>
             <button
@@ -237,10 +237,10 @@ export const AdminDashboard = () => {
               <Plus className="h-4 w-4" /> Add Staff Member
             </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[700px] text-left text-sm">
               <thead>
-                <tr className="border-b border-navy/10 text-xs uppercase text-navy/55">
+                <tr className="border-b border-navy/10 text-xs uppercase text-navy/55 whitespace-nowrap">
                   <th className="py-2.5 pr-4">Emp ID</th>
                   <th className="py-2.5 px-4">Name</th>
                   <th className="py-2.5 px-4">Role</th>
@@ -284,14 +284,14 @@ export const AdminDashboard = () => {
       )}
 
       {activeTab === 'customers' && (
-        <div className="card-surface p-6">
-          <h2 className="font-serif text-xl font-bold text-navy">
+        <div className="card-surface p-4 sm:p-6">
+          <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
             Registered Guests ({customers.length})
           </h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[580px] text-left text-sm">
               <thead>
-                <tr className="border-b border-navy/10 text-xs uppercase text-navy/55">
+                <tr className="border-b border-navy/10 text-xs uppercase text-navy/55 whitespace-nowrap">
                   <th className="py-2.5 pr-4">Name</th>
                   <th className="py-2.5 px-4">Email</th>
                   <th className="py-2.5 px-4">Phone</th>
@@ -326,8 +326,8 @@ export const AdminDashboard = () => {
       )}
 
       {activeTab === 'reviews' && (
-        <div className="card-surface p-6 space-y-4">
-          <h2 className="font-serif text-xl font-bold text-navy">
+        <div className="card-surface space-y-4 p-4 sm:p-6">
+          <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
             Guest Reviews Moderation ({reviews.length})
           </h2>
           <div className="divide-y divide-navy/10">
@@ -358,8 +358,8 @@ export const AdminDashboard = () => {
       )}
 
       {activeTab === 'settings' && settings && (
-        <div className="grid gap-8 lg:grid-cols-2">
-          <form onSubmit={handleSaveSettings} className="card-surface p-6 space-y-4 h-fit">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-2">
+          <form onSubmit={handleSaveSettings} className="card-surface h-fit space-y-4 p-4 sm:p-6">
             <h2 className="font-serif text-xl font-bold text-navy">Billing & Cancellation Policy</h2>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
@@ -394,13 +394,13 @@ export const AdminDashboard = () => {
             </button>
           </form>
 
-          <div className="card-surface p-6 space-y-5">
-            <h2 className="font-serif text-xl font-bold text-navy">Active Promotional Coupons</h2>
+          <div className="card-surface space-y-5 p-4 sm:p-6">
+            <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">Active Promotional Coupons</h2>
             <div className="space-y-2.5">
               {settings.coupons?.map((c) => (
                 <div
                   key={c.code}
-                  className="flex items-center justify-between rounded-xl border border-navy/10 bg-cream/60 px-4 py-3"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 bg-cream/60 px-3.5 py-3 sm:px-4"
                 >
                   <div>
                     <span className="font-bold text-navy">{c.code}</span>
@@ -424,7 +424,7 @@ export const AdminDashboard = () => {
 
             <form onSubmit={handleAddCoupon} className="border-t border-navy/10 pt-4 space-y-3">
               <h3 className="text-sm font-semibold text-navy">Add New Coupon</h3>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   type="text"
                   required
@@ -442,7 +442,7 @@ export const AdminDashboard = () => {
                   <option value="fixed">Fixed (INR)</option>
                 </select>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   type="number"
                   required
@@ -487,7 +487,7 @@ export const AdminDashboard = () => {
         title="Add Staff Member"
       >
         <form onSubmit={handleCreateStaff} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="text"
               required
@@ -515,7 +515,7 @@ export const AdminDashboard = () => {
             onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
             className="input-field"
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="email"
               required
@@ -533,7 +533,7 @@ export const AdminDashboard = () => {
               className="input-field"
             />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <input
               type="text"
               required

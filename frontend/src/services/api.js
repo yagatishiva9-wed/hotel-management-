@@ -9,7 +9,8 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('gh_token');
+  const token =
+    sessionStorage.getItem('gh_token') || localStorage.getItem('gh_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -23,7 +24,9 @@ api.interceptors.response.use(
       error.response?.data?.message ||
       error.message ||
       'An unexpected error occurred';
-    return Promise.reject(new Error(message));
+    const err = new Error(message);
+    err.status = error.response?.status;
+    return Promise.reject(err);
   }
 );
 
@@ -81,6 +84,18 @@ export const ordersApi = {
   getMy: () => api.get('/orders/my').then((r) => r.data.data),
   getAll: (params) => api.get('/orders', { params }).then((r) => r.data.data),
   updateStatus: (id, status) => api.put(`/orders/${id}/status`, { status }).then((r) => r.data.data),
+};
+
+export const locationsApi = {
+  getAll: () => api.get('/locations').then((r) => r.data.data),
+};
+
+export const restaurantsApi = {
+  getAll: (params) => api.get('/restaurants', { params }).then((r) => r.data.data),
+  getById: (id) => api.get(`/restaurants/${id}`).then((r) => r.data.data),
+  create: (data) => api.post('/restaurants', data).then((r) => r.data.data),
+  update: (id, data) => api.put(`/restaurants/${id}`, data).then((r) => r.data.data),
+  remove: (id) => api.delete(`/restaurants/${id}`).then((r) => r.data),
 };
 
 export const tablesApi = {

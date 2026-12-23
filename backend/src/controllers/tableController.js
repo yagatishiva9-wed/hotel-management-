@@ -1,4 +1,4 @@
-const { RestaurantTable, TableBooking } = require('../models');
+const { Restaurant, RestaurantTable, TableBooking } = require('../models');
 const { AppError, sendSuccess } = require('../utils/apiResponse');
 const { nextSequenceNumber } = require('../utils/sequences');
 
@@ -10,21 +10,64 @@ const normalizeDateDay = (dateInput) => {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 };
 
+const isDateBeforeToday = (dateInput, parsedDate) => {
+  const now = new Date();
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().split('-').map(Number);
+    const inputMs = Date.UTC(y, m - 1, day);
+    const todayMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return inputMs < todayMs;
+  }
+  const inputMs = Date.UTC(
+    parsedDate.getUTCFullYear(),
+    parsedDate.getUTCMonth(),
+    parsedDate.getUTCDate()
+  );
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return inputMs < todayUtcMs;
+};
+
+const syncTableStatus = async (tableId) => {
+  const table = await RestaurantTable.findById(tableId);
+  if (!table || table.status === 'maintenance') return table;
+
+  const hasActiveSeated = await TableBooking.exists({
+    table: tableId,
+    status: 'Seated',
+  });
+
+  const nextStatus = hasActiveSeated ? 'occupied' : 'available';
+  if (table.status !== nextStatus) {
+    table.status = nextStatus;
+    await table.save();
+  }
+  return table;
+};
+
 const getTables = async (req, res, next) => {
   try {
-    const { date, timeSlot, partySize } = req.query;
+    const { date, timeSlot, partySize, restaurantId } = req.query;
     const filter = req.query.includeInactive === 'true' ? {} : { isActive: true };
     if (partySize) filter.capacity = { $gte: Number(partySize) };
+    if (restaurantId && restaurantId !== 'all') filter.restaurant = restaurantId;
 
-    const tables = await RestaurantTable.find(filter).sort({ tableNumber: 1 }).lean();
+    const tables = await RestaurantTable.find(filter)
+      .populate('restaurant', 'name slug cuisine location image openingHours priceRange')
+      .sort({ tableNumber: 1 })
+      .lean();
 
     if (date && timeSlot) {
       const normalizedDate = normalizeDateDay(date);
-      const booked = await TableBooking.find({
+      const bookingFilter = {
         reservationDate: normalizedDate,
         timeSlot,
         status: { $in: ['Pending', 'Confirmed', 'Seated'] },
-      }).select('table');
+      };
+      if (restaurantId && restaurantId !== 'all') {
+        bookingFilter.restaurant = restaurantId;
+      }
+
+      const booked = await TableBooking.find(bookingFilter).select('table');
       const bookedIds = new Set(booked.map((b) => String(b.table)));
 
       const enriched = tables.map((t) => ({
@@ -42,14 +85,29 @@ const getTables = async (req, res, next) => {
 
 const createTable = async (req, res, next) => {
   try {
-    const { tableNumber, capacity, location, status } = req.body;
+    const { tableNumber, capacity, location, status, restaurantId, restaurant } = req.body;
+    const targetRestaurantId = restaurantId || restaurant || null;
+
+    if (targetRestaurantId) {
+      const exists = await Restaurant.exists({ _id: targetRestaurantId });
+      if (!exists) {
+        return next(new AppError('Selected restaurant not found.', 404));
+      }
+    }
+
     const table = await RestaurantTable.create({
+      restaurant: targetRestaurantId,
       tableNumber: tableNumber.trim(),
       capacity: Number(capacity),
       location: location || 'Main Dining',
       status: status || 'available',
     });
-    return sendSuccess(res, table, 'Table created successfully', 201);
+
+    const populated = await RestaurantTable.findById(table._id).populate(
+      'restaurant',
+      'name slug cuisine location'
+    );
+    return sendSuccess(res, populated, 'Table created successfully', 201);
   } catch (err) {
     next(err);
   }
@@ -62,10 +120,15 @@ const updateTable = async (req, res, next) => {
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
     }
+    if (req.body.restaurantId !== undefined || req.body.restaurant !== undefined) {
+      const nextRest = req.body.restaurantId ?? req.body.restaurant;
+      updates.restaurant = nextRest || null;
+    }
+
     const table = await RestaurantTable.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
-    });
+    }).populate('restaurant', 'name slug cuisine location');
     if (!table) {
       return next(new AppError('Table not found.', 404));
     }
@@ -97,6 +160,7 @@ const deleteTable = async (req, res, next) => {
 const bookTable = async (req, res, next) => {
   try {
     const {
+      restaurantId,
       tableId,
       reservationDate: dateStr,
       timeSlot,
@@ -107,7 +171,20 @@ const bookTable = async (req, res, next) => {
     } = req.body;
 
     const reservationDate = normalizeDateDay(dateStr);
+    if (isDateBeforeToday(dateStr, reservationDate)) {
+      return next(
+        new AppError('Reservation date must be today or a future date.', 400)
+      );
+    }
+
     const size = Number(partySize);
+
+    if (restaurantId) {
+      const restaurantDoc = await Restaurant.findById(restaurantId);
+      if (!restaurantDoc || !restaurantDoc.isActive) {
+        return next(new AppError('Selected restaurant is not available.', 404));
+      }
+    }
 
     const existingBookings = await TableBooking.find({
       reservationDate,
@@ -122,20 +199,34 @@ const bookTable = async (req, res, next) => {
       if (!selectedTable || !selectedTable.isActive || selectedTable.status === 'maintenance') {
         return next(new AppError('Selected table is unavailable.', 400));
       }
+      if (
+        restaurantId &&
+        selectedTable.restaurant &&
+        String(selectedTable.restaurant) !== String(restaurantId)
+      ) {
+        return next(new AppError('Selected table does not belong to this restaurant.', 400));
+      }
       if (selectedTable.capacity < size) {
         return next(
-          new AppError(`Table ${selectedTable.tableNumber} seats up to ${selectedTable.capacity} guests.`, 400)
+          new AppError(
+            `Table ${selectedTable.tableNumber} seats up to ${selectedTable.capacity} guests.`,
+            400
+          )
         );
       }
       if (bookedTableIds.has(String(selectedTable._id))) {
         return next(new AppError('Selected table is already reserved for that time slot.', 409));
       }
     } else {
-      const candidates = await RestaurantTable.find({
+      const candidateFilter = {
         isActive: true,
         status: { $ne: 'maintenance' },
         capacity: { $gte: size },
-      }).sort({ capacity: 1 });
+      };
+      if (restaurantId) {
+        candidateFilter.restaurant = restaurantId;
+      }
+      const candidates = await RestaurantTable.find(candidateFilter).sort({ capacity: 1 });
 
       selectedTable = candidates.find((t) => !bookedTableIds.has(String(t._id)));
       if (!selectedTable) {
@@ -149,6 +240,7 @@ const bookTable = async (req, res, next) => {
     const booking = await TableBooking.create({
       reservationNumber,
       user: req.user._id,
+      restaurant: selectedTable.restaurant || restaurantId || null,
       table: selectedTable._id,
       reservationDate,
       timeSlot,
@@ -160,7 +252,8 @@ const bookTable = async (req, res, next) => {
     });
 
     const populated = await TableBooking.findById(booking._id)
-      .populate('table', 'tableNumber capacity location')
+      .populate('restaurant', 'name slug cuisine location image openingHours')
+      .populate('table', 'tableNumber capacity location status')
       .populate('user', 'name email phone');
 
     return sendSuccess(res, populated, 'Table reserved successfully', 201);
@@ -172,7 +265,8 @@ const bookTable = async (req, res, next) => {
 const getMyTableBookings = async (req, res, next) => {
   try {
     const bookings = await TableBooking.find({ user: req.user._id })
-      .populate('table', 'tableNumber capacity location')
+      .populate('restaurant', 'name slug cuisine location image openingHours')
+      .populate('table', 'tableNumber capacity location status')
       .sort({ reservationDate: -1, createdAt: -1 });
     return sendSuccess(res, bookings, 'Your table reservations retrieved successfully');
   } catch (err) {
@@ -182,12 +276,14 @@ const getMyTableBookings = async (req, res, next) => {
 
 const getAllTableBookings = async (req, res, next) => {
   try {
-    const { status } = req.query;
+    const { status, restaurantId } = req.query;
     const filter = {};
     if (status && status !== 'All') filter.status = status;
+    if (restaurantId && restaurantId !== 'all') filter.restaurant = restaurantId;
 
     const bookings = await TableBooking.find(filter)
-      .populate('table', 'tableNumber capacity location')
+      .populate('restaurant', 'name slug cuisine location')
+      .populate('table', 'tableNumber capacity location status')
       .populate('user', 'name email phone')
       .sort({ reservationDate: -1, createdAt: -1 });
     return sendSuccess(res, bookings, 'Table reservations retrieved successfully');
@@ -217,12 +313,16 @@ const updateTableBookingStatus = async (req, res, next) => {
     await booking.save();
 
     if (status === 'Seated') {
-      await RestaurantTable.updateOne({ _id: booking.table }, { $set: { status: 'occupied' } });
+      await RestaurantTable.updateOne(
+        { _id: booking.table, status: { $ne: 'maintenance' } },
+        { $set: { status: 'occupied' } }
+      );
     } else if (['Completed', 'Cancelled'].includes(status)) {
-      await RestaurantTable.updateOne({ _id: booking.table }, { $set: { status: 'available' } });
+      await syncTableStatus(booking.table);
     }
 
     const populated = await TableBooking.findById(booking._id)
+      .populate('restaurant', 'name slug cuisine location')
       .populate('table', 'tableNumber capacity location status')
       .populate('user', 'name email phone');
 

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Flame, Leaf, Plus, Search, ShoppingBag } from 'lucide-react';
+import { Clock, Flame, Leaf, MapPin, Plus, Search, ShoppingBag } from 'lucide-react';
 import { categoriesApi, foodsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useLocationPricing } from '../context/LocationContext';
+import { groupLocationsByRegion } from '../utils/locations';
 import { useToast } from '../context/ToastContext';
 import { formatCurrency } from '../utils/formatters';
 import { CardSkeleton } from '../components/LoadingSpinner';
@@ -13,8 +15,17 @@ const FALLBACK_FOOD_IMG =
   'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80';
 
 export const MenuPage = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { addItem, itemCount } = useCart();
+  const {
+    locations,
+    locationCode,
+    selectedLocation,
+    setLocationCode,
+    taxRate,
+    getAdjustedPrice,
+  } = useLocationPricing();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -84,36 +95,59 @@ export const MenuPage = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className={`mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 ${itemCount > 0 ? 'pb-24 md:pb-10' : ''}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
             The Horizon Kitchen
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-navy sm:text-4xl">
+          <h1 className="mt-1 font-serif text-2xl font-bold text-navy sm:text-4xl">
             Culinary Menu
           </h1>
-          <p className="mt-2 text-sm text-navy/70">
-            Order for dine-in, takeaway, or direct delivery to your checked-in suite.
+          <p className="mt-1.5 text-sm text-navy/70">
+            Pricing for <strong className="text-navy">{selectedLocation.label}</strong> ({selectedLocation.priceNote}) • {taxRate}% GST.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/cart')}
-          className="btn-gold"
-        >
-          <ShoppingBag className="h-4 w-4" /> View Cart ({itemCount})
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-white px-3 py-2">
+            <MapPin className="h-4 w-4 shrink-0 text-gold-dark" />
+            <select
+              value={locationCode}
+              onChange={(e) => setLocationCode(e.target.value)}
+              className="bg-transparent text-sm font-semibold text-navy focus:outline-none"
+              aria-label="Select dining location"
+            >
+              {groupLocationsByRegion(locations).map((group) => (
+                <optgroup key={group.region} label={group.region}>
+                  {group.items.map((loc) => (
+                    <option key={loc.code} value={loc.code}>
+                      {loc.name} ({loc.priceNote})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('/cart')}
+              className="btn-gold hidden sm:inline-flex"
+            >
+              <ShoppingBag className="h-4 w-4" /> View Cart ({itemCount})
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Category Cards / Filter Bar */}
-      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-col gap-3.5 sm:mt-8 md:flex-row md:items-center md:justify-between">
+        <div className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 md:flex-wrap">
           <button
             type="button"
             onClick={() => setSelectedCategory('All')}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
               selectedCategory === 'All'
                 ? 'bg-navy text-gold'
                 : 'border border-navy/15 bg-white text-navy/75 hover:border-navy'
@@ -126,7 +160,7 @@ export const MenuPage = () => {
               key={cat._id}
               type="button"
               onClick={() => setSelectedCategory(cat._id)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 selectedCategory === cat._id
                   ? 'bg-navy text-gold'
                   : 'border border-navy/15 bg-white text-navy/75 hover:border-navy'
@@ -137,9 +171,9 @@ export const MenuPage = () => {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-navy/40" />
+        <div className="flex items-center gap-2.5">
+          <div className="relative min-w-0 flex-1 sm:w-64">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-navy/40 sm:top-2.5" />
             <input
               type="text"
               value={search}
@@ -151,7 +185,7 @@ export const MenuPage = () => {
           <button
             type="button"
             onClick={() => setVegOnly(!vegOnly)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition sm:min-h-[38px] sm:px-3.5 ${
               vegOnly
                 ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-navy/15 bg-white text-navy/70'
@@ -163,19 +197,19 @@ export const MenuPage = () => {
       </div>
 
       {/* Food Grid */}
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
         {loading ? (
           <CardSkeleton count={6} />
         ) : foods.length === 0 ? (
-          <div className="card-surface p-12 text-center">
+          <div className="card-surface p-8 text-center sm:p-12">
             <p className="font-serif text-xl font-semibold text-navy">No matching dishes found</p>
             <p className="mt-1 text-sm text-navy/60">Try clearing your filters or search query.</p>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {foods.map((food) => (
-              <div key={food._id} className="card-surface overflow-hidden flex flex-col">
-                <div className="relative h-48 overflow-hidden bg-sand/60">
+              <div key={food._id} className="card-surface flex flex-col overflow-hidden">
+                <div className="relative h-44 overflow-hidden bg-sand/60 sm:h-48">
                   <img
                     src={food.image || FALLBACK_FOOD_IMG}
                     alt={food.name}
@@ -198,9 +232,9 @@ export const MenuPage = () => {
                   </span>
                 </div>
 
-                <div className="flex flex-1 flex-col p-5">
+                <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-serif text-xl font-bold text-navy">{food.name}</h2>
+                    <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">{food.name}</h2>
                     <span
                       className={`mt-1 h-3 w-3 shrink-0 rounded-full border-2 ${
                         food.isVegetarian
@@ -224,19 +258,27 @@ export const MenuPage = () => {
                     {food.reviewCount > 0 && <StarRating rating={food.averageRating} />}
                   </div>
 
-                  <div className="mt-auto flex items-center justify-between border-t border-navy/10 pt-4 mt-5">
-                    <span className="text-lg font-bold text-navy">
-                      {formatCurrency(food.price)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!food.isAvailable || addingId === food._id}
-                      onClick={() => handleAddToCart(food)}
-                      className="btn-primary py-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      {addingId === food._id ? 'Adding...' : 'Add to Cart'}
-                    </button>
+                  <div className="mt-auto pt-4">
+                    <div className="flex items-center justify-between gap-2 border-t border-navy/10 pt-4">
+                      <span className="text-base font-bold text-navy sm:text-lg">
+                        {formatCurrency(getAdjustedPrice(food.price))}
+                      </span>
+                      {isAdmin ? (
+                        <span className="rounded-lg bg-sand px-3 py-1.5 text-xs font-semibold text-navy/60">
+                          Admin View Only
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!food.isAvailable || addingId === food._id}
+                          onClick={() => handleAddToCart(food)}
+                          className="btn-primary shrink-0 py-2 text-xs sm:text-sm"
+                        >
+                          <Plus className="h-4 w-4" />
+                          {addingId === food._id ? 'Adding...' : 'Add to Cart'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -244,6 +286,27 @@ export const MenuPage = () => {
           </div>
         )}
       </div>
+
+      {/* Mobile Floating Cart Bar */}
+      {!isAdmin && itemCount > 0 && (
+        <div className="fixed inset-x-3 bottom-3 z-30 md:hidden">
+          <button
+            type="button"
+            onClick={() => navigate('/cart')}
+            className="flex w-full items-center justify-between rounded-2xl bg-navy px-5 py-3.5 text-sm font-semibold text-white shadow-2xl active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-6 min-w-[24px] items-center justify-center rounded-full bg-gold px-1.5 text-xs font-bold text-navy">
+                {itemCount}
+              </span>
+              <span>{itemCount === 1 ? '1 item' : `${itemCount} items`} in cart</span>
+            </span>
+            <span className="flex items-center gap-1.5 text-gold">
+              <ShoppingBag className="h-4 w-4" /> View Cart
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

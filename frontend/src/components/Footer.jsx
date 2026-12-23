@@ -4,8 +4,8 @@ import { Hotel, Mail, MapPin, Phone } from 'lucide-react';
 export const Footer = () => {
   return (
     <footer className="no-print border-t border-navy/10 bg-navy text-cream">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4 lg:px-8">
-        <div>
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-10 sm:gap-10 sm:px-6 sm:py-14 lg:grid-cols-4 lg:px-8">
+        <div className="col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold text-navy">
               <Hotel className="h-5 w-5" />
@@ -32,6 +32,7 @@ export const Footer = () => {
             <li><Link to="/reserve-table" className="hover:text-gold">Table Reservations</Link></li>
             <li><Link to="/reviews" className="hover:text-gold">Guest Reviews</Link></li>
             <li><Link to="/about" className="hover:text-gold">Our Heritage</Link></li>
+            <li><Link to="/about#location" className="hover:text-gold">Location &amp; Nearby</Link></li>
           </ul>
         </div>
 
@@ -47,7 +48,7 @@ export const Footer = () => {
           </ul>
         </div>
 
-        <div>
+        <div className="col-span-2 lg:col-span-1">
           <h4 className="font-serif text-sm font-semibold uppercase tracking-wider text-gold">
             Concierge Desk
           </h4>

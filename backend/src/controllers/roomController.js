@@ -1,10 +1,24 @@
 const { Room, RoomBooking } = require('../models');
 const { AppError, sendSuccess } = require('../utils/apiResponse');
 const { parseBookingDates } = require('../services/bookingService');
+const { applyLocationPrice, resolveLocation } = require('../utils/locations');
+const { assertUniqueMediaUrls } = require('../utils/imageUniqueness');
+
+const decorateRoomPrice = (room, locationParam) => {
+  const obj = typeof room.toObject === 'function' ? room.toObject() : { ...room };
+  if (!locationParam) return obj;
+  const loc = resolveLocation(locationParam);
+  return {
+    ...obj,
+    baseNightlyPrice: obj.nightlyPrice,
+    nightlyPrice: applyLocationPrice(obj.nightlyPrice, loc.code),
+    location: loc.code,
+  };
+};
 
 const getRooms = async (req, res, next) => {
   try {
-    const { category, status, minPrice, maxPrice, minCapacity, search } = req.query;
+    const { category, status, minPrice, maxPrice, minCapacity, search, location } = req.query;
     const filter = {};
 
     if (category && category !== 'All') filter.category = category;
@@ -24,7 +38,11 @@ const getRooms = async (req, res, next) => {
     }
 
     const rooms = await Room.find(filter).sort({ roomNumber: 1 });
-    return sendSuccess(res, rooms, 'Rooms retrieved successfully');
+    return sendSuccess(
+      res,
+      rooms.map((r) => decorateRoomPrice(r, location)),
+      'Rooms retrieved successfully'
+    );
   } catch (err) {
     next(err);
   }
@@ -32,7 +50,7 @@ const getRooms = async (req, res, next) => {
 
 const checkAvailability = async (req, res, next) => {
   try {
-    const { checkIn: checkInStr, checkOut: checkOutStr, category, guests } = req.query;
+    const { checkIn: checkInStr, checkOut: checkOutStr, category, guests, location } = req.query;
     if (!checkInStr || !checkOutStr) {
       return next(new AppError('Both checkIn and checkOut query parameters are required.', 400));
     }
@@ -66,7 +84,7 @@ const checkAvailability = async (req, res, next) => {
         checkOut,
         nights,
         count: availableRooms.length,
-        rooms: availableRooms,
+        rooms: availableRooms.map((r) => decorateRoomPrice(r, location)),
       },
       'Room availability checked successfully'
     );
@@ -81,7 +99,7 @@ const getRoomById = async (req, res, next) => {
     if (!room) {
       return next(new AppError('Room not found.', 404));
     }
-    return sendSuccess(res, room, 'Room retrieved successfully');
+    return sendSuccess(res, decorateRoomPrice(room, req.query.location), 'Room retrieved successfully');
   } catch (err) {
     next(err);
   }
@@ -102,6 +120,11 @@ const createRoom = async (req, res, next) => {
       status,
     } = req.body;
 
+    const cleanImages = Array.isArray(images)
+      ? images.map((u) => String(u || '').trim()).filter(Boolean)
+      : [];
+    await assertUniqueMediaUrls(cleanImages);
+
     const room = await Room.create({
       roomNumber,
       title,
@@ -111,7 +134,7 @@ const createRoom = async (req, res, next) => {
       capacity,
       floor: floor ?? 1,
       amenities: Array.isArray(amenities) ? amenities : [],
-      images: Array.isArray(images) ? images : [],
+      images: cleanImages,
       status: status || 'available',
     });
 
@@ -140,6 +163,13 @@ const updateRoom = async (req, res, next) => {
       if (req.body[field] !== undefined) {
         updates[field] = req.body[field];
       }
+    }
+
+    if (updates.images !== undefined) {
+      updates.images = Array.isArray(updates.images)
+        ? updates.images.map((u) => String(u || '').trim()).filter(Boolean)
+        : [];
+      await assertUniqueMediaUrls(updates.images, { excludeRoomId: req.params.id });
     }
 
     const room = await Room.findByIdAndUpdate(req.params.id, updates, {

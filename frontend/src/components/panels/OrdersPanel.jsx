@@ -57,16 +57,16 @@ export const OrdersPanel = ({ kitchenMode = false }) => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar -mx-3.5 flex flex-nowrap gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {['All', 'Pending', 'Confirmed', 'Preparing', 'Ready', 'Served', 'Cancelled'].map(
             (st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   statusFilter === st
                     ? 'bg-navy text-gold'
                     : 'border border-navy/15 bg-white text-navy/75'
@@ -77,7 +77,7 @@ export const OrdersPanel = ({ kitchenMode = false }) => {
             )
           )}
         </div>
-        <button type="button" onClick={loadOrders} className="btn-outline py-1.5 text-xs">
+        <button type="button" onClick={loadOrders} className="btn-outline shrink-0 py-1.5 text-xs self-start sm:self-auto">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh Orders
         </button>
       </div>
@@ -85,7 +85,7 @@ export const OrdersPanel = ({ kitchenMode = false }) => {
       {loading ? (
         <p className="text-sm text-navy/60">Loading orders...</p>
       ) : orders.length === 0 ? (
-        <div className="card-surface p-10 text-center text-sm text-navy/60">
+        <div className="card-surface p-8 text-center text-sm text-navy/60 sm:p-10">
           No orders matching the selected filter.
         </div>
       ) : (
@@ -93,7 +93,7 @@ export const OrdersPanel = ({ kitchenMode = false }) => {
           {orders.map((ord) => {
             const actions = getAllowedActions(ord.status);
             return (
-              <div key={ord._id} className="card-surface p-5 flex flex-col justify-between">
+              <div key={ord._id} className="card-surface flex flex-col justify-between p-4 sm:p-5">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>

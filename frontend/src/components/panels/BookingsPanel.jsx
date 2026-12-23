@@ -55,14 +55,14 @@ export const BookingsPanel = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="no-scrollbar -mx-3.5 flex flex-nowrap gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {['All', 'Pending', 'Confirmed', 'Checked-in', 'Checked-out', 'Cancelled'].map((st) => (
           <button
             key={st}
             type="button"
             onClick={() => setStatusFilter(st)}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               statusFilter === st
                 ? 'bg-navy text-gold'
                 : 'border border-navy/15 bg-white text-navy/75'
@@ -76,10 +76,10 @@ export const BookingsPanel = () => {
       {loading ? (
         <p className="text-sm text-navy/60">Loading bookings...</p>
       ) : (
-        <div className="card-surface overflow-x-auto p-4">
-          <table className="w-full text-left text-sm">
+        <div className="card-surface overflow-x-auto p-3 sm:p-4">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
-              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55">
+              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55 whitespace-nowrap">
                 <th className="py-2.5 pr-4">Booking #</th>
                 <th className="py-2.5 px-4">Guest</th>
                 <th className="py-2.5 px-4">Room</th>
@@ -92,7 +92,7 @@ export const BookingsPanel = () => {
             <tbody className="divide-y divide-navy/10">
               {bookings.map((b) => (
                 <tr key={b._id}>
-                  <td className="py-3 pr-4 font-semibold text-navy">{b.bookingNumber}</td>
+                  <td className="whitespace-nowrap py-3 pr-4 font-semibold text-navy">{b.bookingNumber}</td>
                   <td className="py-3 px-4">
                     <p className="font-medium text-navy">{b.user?.name}</p>
                     <p className="text-xs text-navy/55">{b.user?.email}</p>

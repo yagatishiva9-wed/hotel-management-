@@ -15,6 +15,11 @@ const tableBookingSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    restaurant: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Restaurant',
+      default: null,
+    },
     table: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'RestaurantTable',

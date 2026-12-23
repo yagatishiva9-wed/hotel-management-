@@ -52,8 +52,8 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="mx-auto flex min-h-[80vh] max-w-md items-center px-4 py-12">
-      <div className="card-surface w-full p-8">
+    <div className="mx-auto flex min-h-[75vh] max-w-md items-center px-4 py-8 sm:py-12">
+      <div className="card-surface w-full p-5 sm:p-8">
         <div className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-navy text-gold">
             <Hotel className="h-6 w-6" />
@@ -76,7 +76,7 @@ export const LoginPage = () => {
               Email Address
             </label>
             <div className="relative mt-1.5">
-              <Mail className="absolute left-3 top-3 h-4 w-4 text-navy/40" />
+              <Mail className="absolute left-3 top-3.5 h-4 w-4 text-navy/40 sm:top-3" />
               <input
                 type="email"
                 value={form.email}
@@ -93,7 +93,7 @@ export const LoginPage = () => {
               Password
             </label>
             <div className="relative mt-1.5">
-              <Lock className="absolute left-3 top-3 h-4 w-4 text-navy/40" />
+              <Lock className="absolute left-3 top-3.5 h-4 w-4 text-navy/40 sm:top-3" />
               <input
                 type="password"
                 value={form.password}

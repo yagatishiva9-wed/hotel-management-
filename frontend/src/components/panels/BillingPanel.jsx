@@ -31,13 +31,13 @@ export const BillingPanel = () => {
   if (loading) return <p className="text-sm text-navy/60">Loading billing ledger...</p>;
 
   return (
-    <div className="space-y-8">
-      <div className="card-surface p-6">
-        <h2 className="font-serif text-xl font-bold text-navy">Invoices ({invoices.length})</h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+    <div className="space-y-6 sm:space-y-8">
+      <div className="card-surface p-4 sm:p-6">
+        <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">Invoices ({invoices.length})</h2>
+        <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[600px] text-left text-sm">
             <thead>
-              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55">
+              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55 whitespace-nowrap">
                 <th className="py-2.5 pr-4">Invoice #</th>
                 <th className="py-2.5 px-4">Guest</th>
                 <th className="py-2.5 px-4">Type</th>
@@ -75,14 +75,14 @@ export const BillingPanel = () => {
         </div>
       </div>
 
-      <div className="card-surface p-6">
-        <h2 className="font-serif text-xl font-bold text-navy">
+      <div className="card-surface p-4 sm:p-6">
+        <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
           Razorpay Payment Records ({payments.length})
         </h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[660px] text-left text-sm">
             <thead>
-              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55">
+              <tr className="border-b border-navy/10 text-xs uppercase text-navy/55 whitespace-nowrap">
                 <th className="py-2.5 pr-4">Order ID</th>
                 <th className="py-2.5 px-4">Payment ID</th>
                 <th className="py-2.5 px-4">Guest</th>

@@ -71,9 +71,14 @@ const restaurantOrderSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    location: {
+      type: String,
+      trim: true,
+      default: 'mumbai',
+    },
     taxRate: {
       type: Number,
-      default: 12,
+      default: 5,
       min: 0,
     },
     taxAmount: {

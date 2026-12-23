@@ -31,7 +31,7 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="no-print fixed bottom-5 right-5 z-50 flex max-w-sm flex-col gap-2">
+      <div className="no-print fixed inset-x-3 bottom-4 z-50 flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm">
         {toasts.map((t) => {
           const styles =
             t.type === 'success'

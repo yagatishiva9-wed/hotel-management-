@@ -16,7 +16,7 @@ router.use(protect);
 
 router.post(
   '/',
-  authorizeRoles('customer', 'admin', 'restaurant_manager', 'receptionist'),
+  authorizeRoles('customer', 'restaurant_manager', 'receptionist'),
   [
     body('orderType').optional().isIn(ORDER_TYPES).withMessage('Invalid order type'),
     body('items').optional().isArray().withMessage('Items must be an array'),

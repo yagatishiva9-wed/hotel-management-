@@ -70,7 +70,7 @@ const invoiceSchema = new mongoose.Schema(
     },
     taxRate: {
       type: Number,
-      default: 12,
+      default: 5,
       min: 0,
     },
     taxAmount: {

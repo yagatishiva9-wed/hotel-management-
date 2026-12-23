@@ -6,6 +6,8 @@ const env = require('./config/env');
 const { sanitizeInput } = require('./middleware/validateMiddleware');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+const { LOCATIONS, DEFAULT_LOCATION } = require('./utils/locations');
+const { getOrCreateSettings } = require('./utils/sequences');
 
 const authRoutes = require('./routes/authRoutes');
 const roomRoutes = require('./routes/roomRoutes');
@@ -14,6 +16,7 @@ const categoryRoutes = require('./routes/categoryRoutes');
 const foodRoutes = require('./routes/foodRoutes');
 const cartRoutes = require('./routes/cartRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const restaurantRoutes = require('./routes/restaurantRoutes');
 const tableRoutes = require('./routes/tableRoutes');
 const roomServiceRoutes = require('./routes/roomServiceRoutes');
 const invoiceRoutes = require('./routes/invoiceRoutes');
@@ -55,6 +58,23 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.get('/api/locations', async (_req, res, next) => {
+  try {
+    const settings = await getOrCreateSettings();
+    res.json({
+      success: true,
+      data: {
+        locations: LOCATIONS,
+        defaultLocation: DEFAULT_LOCATION.code,
+        taxRate: settings.taxRate,
+      },
+      message: 'Locations retrieved successfully',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/bookings', bookingRoutes);
@@ -62,6 +82,7 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/foods', foodRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/restaurants', restaurantRoutes);
 app.use('/api/tables', tableRoutes);
 app.use('/api/room-services', roomServiceRoutes);
 app.use('/api/invoices', invoiceRoutes);

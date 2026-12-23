@@ -3,25 +3,97 @@ import { authApi } from '../services/api';
 
 const AuthContext = createContext(null);
 
+const TOKEN_KEY = 'gh_token';
+const USER_KEY = 'gh_user';
+
+const readStoredToken = () => {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const readStoredUser = () => {
+  try {
+    const raw = sessionStorage.getItem(USER_KEY) || localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const persistSession = (token, user) => {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(TOKEN_KEY, token);
+    }
+    if (user) {
+      const serialized = JSON.stringify(user);
+      sessionStorage.setItem(USER_KEY, serialized);
+      localStorage.setItem(USER_KEY, serialized);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const clearSession = () => {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => (readStoredToken() ? readStoredUser() : null));
   const [staffProfile, setStaffProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(readStoredToken()));
 
   const loadUser = useCallback(async () => {
-    const token = localStorage.getItem('gh_token');
+    const token = readStoredToken();
     if (!token) {
+      setUser(null);
+      setStaffProfile(null);
       setLoading(false);
       return;
     }
+    // Pin this tab's token in sessionStorage so opening/logging into another tab never switches this tab on refresh
+    try {
+      if (!sessionStorage.getItem(TOKEN_KEY)) {
+        sessionStorage.setItem(TOKEN_KEY, token);
+        const cachedUser = localStorage.getItem(USER_KEY);
+        if (cachedUser) sessionStorage.setItem(USER_KEY, cachedUser);
+      }
+    } catch {
+      // ignore
+    }
+
     try {
       const data = await authApi.getProfile();
       setUser(data.user);
       setStaffProfile(data.staffProfile || null);
-    } catch {
-      localStorage.removeItem('gh_token');
-      setUser(null);
-      setStaffProfile(null);
+      try {
+        sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        // Only mirror into localStorage if it still holds the same token
+        if (localStorage.getItem(TOKEN_KEY) === token) {
+          localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        }
+      } catch {
+        // ignore
+      }
+    } catch (err) {
+      // Only log out on real auth rejection (401/403), not on transient network/server errors
+      if (err.status === 401 || err.status === 403) {
+        clearSession();
+        setUser(null);
+        setStaffProfile(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -33,7 +105,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (credentials) => {
     const data = await authApi.login(credentials);
-    localStorage.setItem('gh_token', data.token);
+    persistSession(data.token, data.user);
     setUser(data.user);
     setStaffProfile(data.staffProfile || null);
     return data.user;
@@ -41,14 +113,14 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (payload) => {
     const data = await authApi.register(payload);
-    localStorage.setItem('gh_token', data.token);
+    persistSession(data.token, data.user);
     setUser(data.user);
     setStaffProfile(null);
     return data.user;
   };
 
   const logout = () => {
-    localStorage.removeItem('gh_token');
+    clearSession();
     setUser(null);
     setStaffProfile(null);
   };
@@ -57,6 +129,15 @@ export const AuthProvider = ({ children }) => {
     const data = await authApi.getProfile();
     setUser(data.user);
     setStaffProfile(data.staffProfile || null);
+    try {
+      const serialized = JSON.stringify(data.user);
+      sessionStorage.setItem(USER_KEY, serialized);
+      if (localStorage.getItem(TOKEN_KEY) === sessionStorage.getItem(TOKEN_KEY)) {
+        localStorage.setItem(USER_KEY, serialized);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   return (

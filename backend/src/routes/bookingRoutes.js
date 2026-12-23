@@ -18,7 +18,7 @@ router.use(protect);
 
 router.post(
   '/',
-  authorizeRoles('customer', 'receptionist', 'admin'),
+  authorizeRoles('customer', 'receptionist'),
   [
     body('roomId').isMongoId().withMessage('Valid roomId is required'),
     body('checkIn').isISO8601().withMessage('Valid check-in date is required'),
