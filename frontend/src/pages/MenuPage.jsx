@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Flame, Leaf, MapPin, Plus, Search, ShoppingBag } from 'lucide-react';
+import { Clock, Flame, Leaf, MapPin, Minus, Plus, Search, ShoppingBag } from 'lucide-react';
 import { categoriesApi, foodsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -17,7 +17,7 @@ const FALLBACK_FOOD_IMG =
 export const MenuPage = () => {
   const { isAuthenticated, user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { addItem, itemCount } = useCart();
+  const { cart, addItem, updateItem, itemCount } = useCart();
   const {
     locations,
     locationCode,
@@ -76,6 +76,29 @@ export const MenuPage = () => {
       return true;
     });
   }, [allFoods, selectedCategory, vegOnly, search]);
+
+  const cartQtyMap = useMemo(() => {
+    const map = new Map();
+    for (const item of cart?.items || []) {
+      const id = String(item.foodItem?._id || item.foodItem);
+      if (id) map.set(id, Number(item.quantity || 0));
+    }
+    return map;
+  }, [cart]);
+
+  const handleUpdateQty = async (food, nextQty) => {
+    setAddingId(food._id);
+    try {
+      await updateItem(food._id, { quantity: nextQty });
+      if (nextQty <= 0) {
+        toast.info(`${food.name} removed from cart`);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setAddingId(null);
+    }
+  };
 
   const handleAddToCart = async (food) => {
     if (!isAuthenticated) {
@@ -267,6 +290,34 @@ export const MenuPage = () => {
                         <span className="rounded-lg bg-sand px-3 py-1.5 text-xs font-semibold text-navy/60">
                           Admin View Only
                         </span>
+                      ) : (cartQtyMap.get(String(food._id)) || 0) > 0 ? (
+                        <div className="inline-flex shrink-0 items-center overflow-hidden rounded-lg bg-navy text-white shadow-sm">
+                          <button
+                            type="button"
+                            disabled={addingId === food._id}
+                            onClick={() =>
+                              handleUpdateQty(food, (cartQtyMap.get(String(food._id)) || 1) - 1)
+                            }
+                            aria-label={`Decrease quantity of ${food.name}`}
+                            className="flex h-9 w-9 items-center justify-center transition hover:bg-navy-light disabled:opacity-50"
+                          >
+                            <Minus className="h-3.5 w-3.5 text-gold" />
+                          </button>
+                          <span className="min-w-[30px] text-center text-sm font-bold">
+                            {cartQtyMap.get(String(food._id))}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={addingId === food._id}
+                            onClick={() =>
+                              handleUpdateQty(food, (cartQtyMap.get(String(food._id)) || 0) + 1)
+                            }
+                            aria-label={`Increase quantity of ${food.name}`}
+                            className="flex h-9 w-9 items-center justify-center transition hover:bg-navy-light disabled:opacity-50"
+                          >
+                            <Plus className="h-3.5 w-3.5 text-gold" />
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"

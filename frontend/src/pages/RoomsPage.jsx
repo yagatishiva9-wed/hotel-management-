@@ -18,6 +18,7 @@ export const RoomsPage = () => {
   const {
     locations,
     locationCode,
+    hasSelectedLocation,
     selectedLocation,
     setLocationCode,
     taxRate,
@@ -114,7 +115,13 @@ export const RoomsPage = () => {
             Suites & Accommodations
           </h1>
           <p className="mt-1.5 text-sm text-navy/70">
-            Showing <strong className="text-navy">{selectedLocation.label}</strong> rates ({selectedLocation.priceNote}) • {taxRate}% GST.
+            {hasSelectedLocation ? (
+              <>
+                Showing <strong className="text-navy">{selectedLocation.label}</strong> rates ({selectedLocation.priceNote}) • {taxRate}% GST.
+              </>
+            ) : (
+              <>Select a city to view location-specific pricing and book a room.</>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-white px-3 py-2">
@@ -125,6 +132,7 @@ export const RoomsPage = () => {
             className="bg-transparent text-sm font-semibold text-navy focus:outline-none"
             aria-label="Select location"
           >
+            <option value="">Select Location</option>
             {groupLocationsByRegion(locations).map((group) => (
               <optgroup key={group.region} label={group.region}>
                 {group.items.map((loc) => (
@@ -137,6 +145,12 @@ export const RoomsPage = () => {
           </select>
         </div>
       </div>
+
+      {!hasSelectedLocation && (
+        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          Please select a location above before booking a hotel room.
+        </div>
+      )}
 
       {/* Filter & Availability Bar */}
       <form

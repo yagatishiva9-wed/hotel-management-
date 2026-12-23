@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { roomsApi, foodsApi, reviewsApi } from '../services/api';
 import { useLocationPricing } from '../context/LocationContext';
+import { useToast } from '../context/ToastContext';
 import { FEATURED_LOCATION_CODES, groupLocationsByRegion } from '../utils/locations';
 import { addDaysToISODate, formatCurrency, getTodayLocalISO } from '../utils/formatters';
 import { StarRating } from '../components/StarRating';
@@ -21,9 +22,11 @@ import { LocationSection } from '../components/LocationSection';
 
 export const HomePage = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const {
     locations,
     locationCode,
+    hasSelectedLocation,
     selectedLocation,
     setLocationCode,
     taxRate,
@@ -74,6 +77,10 @@ export const HomePage = () => {
 
   const handleSearch = (e) => {
     e.preventDefault();
+    if (!hasSelectedLocation) {
+      toast.error('Please select a location before checking availability.');
+      return;
+    }
     if (checkIn < todayISO) return;
     navigate(`/rooms?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`);
   };
@@ -131,7 +138,9 @@ export const HomePage = () => {
                   onChange={(e) => setLocationCode(e.target.value)}
                   className="w-full min-w-0 bg-transparent text-base font-medium focus:outline-none sm:text-sm"
                   aria-label="Select hotel location"
+                  required
                 >
+                  <option value="">Select Location</option>
                   {groupLocationsByRegion(locations).map((group) => (
                     <optgroup key={group.region} label={group.region}>
                       {group.items.map((loc) => (
@@ -144,7 +153,9 @@ export const HomePage = () => {
                 </select>
               </div>
               <p className="mt-1 truncate text-[10px] font-medium text-gold-dark">
-                {selectedLocation.priceNote} • {taxRate}% GST
+                {hasSelectedLocation
+                  ? `${selectedLocation.priceNote} • ${taxRate}% GST`
+                  : `Select a city to book • ${taxRate}% GST`}
               </p>
             </div>
             <div className="min-w-0">

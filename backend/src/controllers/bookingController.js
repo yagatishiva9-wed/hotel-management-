@@ -23,6 +23,9 @@ const createBooking = async (req, res, next) => {
     if (req.user.role === 'admin') {
       return next(new AppError('Admin accounts cannot book hotel rooms.', 403));
     }
+    if (!location || !String(location).trim()) {
+      return next(new AppError('Please select a location before booking a room.', 400));
+    }
     const targetUserId =
       req.user.role === 'receptionist' && userId ? userId : req.user._id;
 

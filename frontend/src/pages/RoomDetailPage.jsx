@@ -26,6 +26,7 @@ export const RoomDetailPage = () => {
   const {
     locations,
     locationCode,
+    hasSelectedLocation,
     selectedLocation,
     setLocationCode,
     taxRate,
@@ -100,6 +101,10 @@ export const RoomDetailPage = () => {
     if (!isAuthenticated) {
       toast.info('Please sign in to book a room.');
       navigate('/login');
+      return;
+    }
+    if (!hasSelectedLocation) {
+      toast.error('Please select a location before booking a room.');
       return;
     }
     if (checkIn < todayISO) {
@@ -376,7 +381,9 @@ export const RoomDetailPage = () => {
                   value={locationCode}
                   onChange={(e) => setLocationCode(e.target.value)}
                   className="input-field pl-9"
+                  required
                 >
+                  <option value="">Select Location First</option>
                   {groupLocationsByRegion(locations).map((group) => (
                     <optgroup key={group.region} label={group.region}>
                       {group.items.map((loc) => (
@@ -490,6 +497,10 @@ export const RoomDetailPage = () => {
               ) : room.status === 'maintenance' ? (
                 <div className="rounded-lg bg-rose-50 p-3 text-center text-xs font-semibold text-rose-700">
                   Suite currently under maintenance
+                </div>
+              ) : !hasSelectedLocation ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-center text-xs font-semibold text-amber-900">
+                  Please select a location above to unlock room booking.
                 </div>
               ) : (
                 <div className="space-y-2.5">

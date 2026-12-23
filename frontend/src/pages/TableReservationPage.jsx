@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { restaurantsApi, tablesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLocationPricing } from '../context/LocationContext';
+import { groupLocationsByRegion } from '../utils/locations';
 import { useToast } from '../context/ToastContext';
 import {
   addDaysToISODate,
@@ -24,6 +26,13 @@ const TIME_SLOTS = ['12:30', '13:30', '18:30', '19:30', '20:30', '21:30'];
 
 export const TableReservationPage = () => {
   const { isAuthenticated, user } = useAuth();
+  const {
+    locations,
+    locationCode,
+    hasSelectedLocation,
+    selectedLocation,
+    setLocationCode,
+  } = useLocationPricing();
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -141,6 +150,10 @@ export const TableReservationPage = () => {
       toast.info('Please sign in to reserve a table.');
       return navigate('/login');
     }
+    if (!hasSelectedLocation) {
+      toast.error('Please select a location before reserving a table.');
+      return;
+    }
     if (!date || date < todayISO) {
       toast.error('Reservation date must be today or a future date.');
       return;
@@ -152,6 +165,7 @@ export const TableReservationPage = () => {
     setSubmitting(true);
     try {
       const created = await tablesApi.book({
+        location: locationCode,
         restaurantId: selectedRestaurantId || undefined,
         tableId: selectedTableId || undefined,
         reservationDate: date,
@@ -194,17 +208,46 @@ export const TableReservationPage = () => {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-      <div className="max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
-          Fine Dining Concierge
-        </p>
-        <h1 className="mt-1 font-serif text-2xl font-bold text-navy sm:text-4xl">
-          Choose a Restaurant &amp; Reserve a Table
-        </h1>
-        <p className="mt-1.5 text-sm text-navy/70">
-          Select one of our signature dining venues below, pick today or a future date, and book your preferred table.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-3xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
+            Fine Dining Concierge
+          </p>
+          <h1 className="mt-1 font-serif text-2xl font-bold text-navy sm:text-4xl">
+            Choose a Restaurant &amp; Reserve a Table
+          </h1>
+          <p className="mt-1.5 text-sm text-navy/70">
+            Select your city first, then pick a signature restaurant and reserve today or a future date.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-white px-3 py-2">
+          <MapPin className="h-4 w-4 shrink-0 text-gold-dark" />
+          <select
+            value={locationCode}
+            onChange={(e) => setLocationCode(e.target.value)}
+            className="bg-transparent text-sm font-semibold text-navy focus:outline-none"
+            aria-label="Select reservation location"
+          >
+            <option value="">Select Location First</option>
+            {groupLocationsByRegion(locations).map((group) => (
+              <optgroup key={group.region} label={group.region}>
+                {group.items.map((loc) => (
+                  <option key={loc.code} value={loc.code}>
+                    {loc.name} ({loc.state})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       </div>
+
+      {!hasSelectedLocation && (
+        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+          Please select a location above before reserving a table in any restaurant.
+        </div>
+      )}
 
       {/* Restaurant Selector Grid */}
       {restaurants.length > 0 && (
@@ -313,6 +356,34 @@ export const TableReservationPage = () => {
         {/* Form */}
         <form onSubmit={handleBookTable} className="card-surface h-fit space-y-4 p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-navy">Reservation Details</h2>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
+              Location (Required)
+            </label>
+            <select
+              value={locationCode}
+              onChange={(e) => setLocationCode(e.target.value)}
+              className="input-field mt-1"
+              required
+            >
+              <option value="">Select Location First</option>
+              {groupLocationsByRegion(locations).map((group) => (
+                <optgroup key={group.region} label={group.region}>
+                  {group.items.map((loc) => (
+                    <option key={loc.code} value={loc.code}>
+                      {loc.name} — {loc.area}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {hasSelectedLocation && (
+              <p className="mt-1 text-[11px] font-medium text-gold-dark">
+                Selected: {selectedLocation.label}
+              </p>
+            )}
+          </div>
 
           {restaurants.length > 0 && (
             <div>
@@ -444,6 +515,10 @@ export const TableReservationPage = () => {
           {user?.role === 'admin' ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-800">
               Admin preview mode — table reservation disabled.
+            </div>
+          ) : !hasSelectedLocation ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-900">
+              Select a location above to unlock table reservation.
             </div>
           ) : (
             <button type="submit" disabled={submitting} className="btn-primary w-full py-3">

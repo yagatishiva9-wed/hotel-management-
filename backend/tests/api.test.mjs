@@ -134,6 +134,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: '2027-02-10',
           checkOut: '2027-02-14',
           guests: 2,
@@ -147,6 +148,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer2}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: '2027-02-12',
           checkOut: '2027-02-15',
           guests: 2,
@@ -160,6 +162,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer2}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: '2027-02-14',
           checkOut: '2027-02-16',
           guests: 2,
@@ -170,6 +173,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
     it('handles concurrent booking requests atomically so only one succeeds', async () => {
       const payload = {
         roomId: room1._id,
+        location: 'mumbai',
         checkIn: '2027-03-01',
         checkOut: '2027-03-04',
         guests: 2,
@@ -205,6 +209,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: soonCheckIn,
           checkOut: soonCheckOut,
           guests: 1,
@@ -226,6 +231,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: '2027-04-01',
           checkOut: '2027-04-03', // 2 nights * 5000 = 10000 + 5% GST = 10500
           guests: 2,
@@ -376,6 +382,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: '2027-05-10',
           checkOut: '2027-05-12',
           guests: 1,
@@ -406,6 +413,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           roomId: room1._id,
+          location: 'mumbai',
           checkIn: yesterday,
           checkOut: tomorrow,
           guests: 1,
@@ -450,6 +458,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           restaurantId: rest._id,
+          location: 'mumbai',
           tableId: table._id,
           reservationDate: yesterday,
           timeSlot: '19:30',
@@ -463,6 +472,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.customer}`)
         .send({
           restaurantId: rest._id,
+          location: 'mumbai',
           tableId: table._id,
           reservationDate: tomorrow,
           timeSlot: '19:30',
@@ -668,6 +678,34 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         .set('Authorization', `Bearer ${tokens.manager}`);
       expect(mgrDash.status).toBe(200);
       expect(mgrDash.body.data.adminFinancials).toBeUndefined();
+    });
+
+    it('requires a selected location before booking a room or reserving a table', async () => {
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const dayAfter = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      const roomNoLoc = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          roomId: room1._id,
+          checkIn: tomorrow,
+          checkOut: dayAfter,
+          guests: 1,
+        });
+      expect(roomNoLoc.status).toBe(400);
+      expect(roomNoLoc.body.message).toMatch(/select a location/i);
+
+      const tableNoLoc = await request(app)
+        .post('/api/tables/book')
+        .set('Authorization', `Bearer ${tokens.customer}`)
+        .send({
+          reservationDate: tomorrow,
+          timeSlot: '19:30',
+          partySize: 2,
+        });
+      expect(tableNoLoc.status).toBe(400);
+      expect(tableNoLoc.body.message).toMatch(/select a location/i);
     });
   });
 });

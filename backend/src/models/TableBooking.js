@@ -20,6 +20,11 @@ const tableBookingSchema = new mongoose.Schema(
       ref: 'Restaurant',
       default: null,
     },
+    location: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     table: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'RestaurantTable',

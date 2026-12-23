@@ -16,9 +16,13 @@ export const LocationProvider = ({ children }) => {
   const [locationCode, setLocationCodeState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return resolveLocation(saved, FALLBACK_LOCATIONS).code;
+      if (!saved) return '';
+      const matched = FALLBACK_LOCATIONS.find(
+        (l) => l.code === saved.trim().toLowerCase()
+      );
+      return matched ? matched.code : '';
     } catch {
-      return 'mumbai';
+      return '';
     }
   });
 
@@ -45,7 +49,17 @@ export const LocationProvider = ({ children }) => {
 
   const setLocationCode = useCallback(
     (code) => {
-      const resolved = resolveLocation(code, locations).code;
+      const trimmed = String(code || '').trim().toLowerCase();
+      if (!trimmed) {
+        setLocationCodeState('');
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      const resolved = resolveLocation(trimmed, locations).code;
       setLocationCodeState(resolved);
       try {
         localStorage.setItem(STORAGE_KEY, resolved);
@@ -56,13 +70,15 @@ export const LocationProvider = ({ children }) => {
     [locations]
   );
 
+  const hasSelectedLocation = Boolean(locationCode);
+
   const selectedLocation = useMemo(
     () => resolveLocation(locationCode, locations),
     [locationCode, locations]
   );
 
   const getAdjustedPrice = useCallback(
-    (basePrice) => applyLocationPrice(basePrice, locationCode, locations),
+    (basePrice) => applyLocationPrice(basePrice, locationCode || 'mumbai', locations),
     [locationCode, locations]
   );
 
@@ -71,6 +87,7 @@ export const LocationProvider = ({ children }) => {
       value={{
         locations,
         locationCode,
+        hasSelectedLocation,
         selectedLocation,
         setLocationCode,
         taxRate,

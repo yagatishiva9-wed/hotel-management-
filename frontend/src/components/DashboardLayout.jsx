@@ -42,15 +42,25 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
 
   return (
     <div className="min-h-screen bg-cream flex">
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar (fixed to viewport so only the right content scrolls) */}
       <aside
-        className={`no-print hidden lg:sticky lg:top-0 lg:flex lg:h-screen shrink-0 flex-col bg-navy text-cream transition-all duration-200 ${
+        className={`no-print hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen shrink-0 flex-col bg-navy text-cream transition-all duration-200 ${
           collapsed ? 'w-20' : 'w-64'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
-          <Link to={isAdmin ? '/admin' : '/'} className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold text-navy">
+        <div
+          className={`flex border-b border-white/10 ${
+            collapsed
+              ? 'flex-col items-center justify-center gap-2 px-2 py-3.5'
+              : 'items-center justify-between px-4 py-4'
+          }`}
+        >
+          <Link
+            to={isAdmin ? '/admin' : '/'}
+            title="Grand Horizon"
+            className="flex shrink-0 items-center gap-2.5 overflow-hidden"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold text-navy shadow-sm">
               <Hotel className="h-5 w-5" />
             </div>
             {!collapsed && (
@@ -63,8 +73,9 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
           <button
             type="button"
             onClick={() => setCollapsed(!collapsed)}
-            aria-label="Toggle sidebar"
-            className="rounded-lg p-1.5 text-cream/70 hover:bg-white/10 hover:text-white"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/15 text-cream/80 transition hover:border-gold/50 hover:bg-white/10 hover:text-white"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -78,8 +89,11 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
               <button
                 key={item.id}
                 type="button"
+                title={collapsed ? item.label : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                className={`flex w-full items-center rounded-xl py-2.5 text-sm font-medium transition ${
+                  collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                } ${
                   active
                     ? 'bg-gold text-navy font-semibold shadow-sm'
                     : 'text-cream/80 hover:bg-white/10 hover:text-white'
@@ -95,7 +109,10 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
         <div className="border-t border-white/10 p-3 space-y-2">
           <Link
             to="/"
-            className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-cream/85 hover:bg-white/10 hover:text-white"
+            title={collapsed ? (isAdmin ? 'View Customer Page' : 'Public Storefront') : undefined}
+            className={`flex items-center rounded-xl py-2 text-sm text-cream/85 hover:bg-white/10 hover:text-white ${
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            }`}
           >
             {isAdmin ? <Eye className="h-4 w-4 shrink-0 text-gold" /> : <Home className="h-4 w-4 shrink-0" />}
             {!collapsed && <span>{isAdmin ? 'View Customer Page' : 'Public Storefront'}</span>}
@@ -103,7 +120,10 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-rose-300 hover:bg-rose-500/20"
+            title={collapsed ? 'Sign Out' : undefined}
+            className={`flex w-full items-center rounded-xl py-2 text-sm text-rose-300 hover:bg-rose-500/20 ${
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            }`}
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!collapsed && <span>Sign Out</span>}
@@ -112,7 +132,11 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div
+        className={`flex flex-1 flex-col min-w-0 transition-all duration-200 print:pl-0 ${
+          collapsed ? 'lg:pl-20' : 'lg:pl-64'
+        }`}
+      >
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-navy/10 bg-white/95 px-3.5 py-3 backdrop-blur-md sm:px-8 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button

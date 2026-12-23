@@ -160,6 +160,7 @@ const deleteTable = async (req, res, next) => {
 const bookTable = async (req, res, next) => {
   try {
     const {
+      location,
       restaurantId,
       tableId,
       reservationDate: dateStr,
@@ -169,6 +170,10 @@ const bookTable = async (req, res, next) => {
       guestPhone,
       specialRequests = '',
     } = req.body;
+
+    if (!location || !String(location).trim()) {
+      return next(new AppError('Please select a location before reserving a table.', 400));
+    }
 
     const reservationDate = normalizeDateDay(dateStr);
     if (isDateBeforeToday(dateStr, reservationDate)) {
@@ -241,6 +246,7 @@ const bookTable = async (req, res, next) => {
       reservationNumber,
       user: req.user._id,
       restaurant: selectedTable.restaurant || restaurantId || null,
+      location: String(location).trim().toLowerCase(),
       table: selectedTable._id,
       reservationDate,
       timeSlot,
