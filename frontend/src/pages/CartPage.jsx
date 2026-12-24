@@ -161,8 +161,12 @@ export const CartPage = () => {
                 >
                   <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                     <img
-                      src={food.image || 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80'}
+                      src={food.image || '/images/food-placeholder.svg'}
                       alt={food.name}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/images/food-placeholder.svg';
+                      }}
                       className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
                     />
                     <div className="min-w-0">

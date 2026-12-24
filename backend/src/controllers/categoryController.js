@@ -1,5 +1,6 @@
 const { Category, FoodItem } = require('../models');
 const { AppError, sendSuccess } = require('../utils/apiResponse');
+const { assertUniqueMediaUrls } = require('../utils/imageUniqueness');
 
 const slugify = (text) =>
   text
@@ -21,11 +22,15 @@ const getCategories = async (req, res, next) => {
 const createCategory = async (req, res, next) => {
   try {
     const { name, description, image, displayOrder, isActive } = req.body;
+    const cleanImage = String(image || '').trim();
+    if (cleanImage) {
+      await assertUniqueMediaUrls([cleanImage]);
+    }
     const category = await Category.create({
       name: name.trim(),
       slug: slugify(name),
       description: description || '',
-      image: image || '',
+      image: cleanImage,
       displayOrder: displayOrder ?? 0,
       isActive: isActive !== undefined ? isActive : true,
     });
@@ -43,7 +48,12 @@ const updateCategory = async (req, res, next) => {
       updates.slug = slugify(req.body.name);
     }
     if (req.body.description !== undefined) updates.description = req.body.description;
-    if (req.body.image !== undefined) updates.image = req.body.image;
+    if (req.body.image !== undefined) {
+      updates.image = String(req.body.image || '').trim();
+      if (updates.image) {
+        await assertUniqueMediaUrls([updates.image], { excludeCategoryId: req.params.id });
+      }
+    }
     if (req.body.displayOrder !== undefined) updates.displayOrder = req.body.displayOrder;
     if (req.body.isActive !== undefined) updates.isActive = req.body.isActive;
 

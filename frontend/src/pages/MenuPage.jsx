@@ -11,8 +11,7 @@ import { formatCurrency } from '../utils/formatters';
 import { CardSkeleton } from '../components/LoadingSpinner';
 import { StarRating } from '../components/StarRating';
 
-const FALLBACK_FOOD_IMG =
-  'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80';
+const FALLBACK_FOOD_IMG = '/images/food-placeholder.svg';
 
 export const MenuPage = () => {
   const { isAuthenticated, user } = useAuth();
@@ -232,7 +231,7 @@ export const MenuPage = () => {
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {foods.map((food) => (
               <div key={food._id} className="card-surface flex flex-col overflow-hidden">
-                <div className="relative h-44 overflow-hidden bg-sand/60 sm:h-48">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-sand/60">
                   <img
                     src={food.image || FALLBACK_FOOD_IMG}
                     alt={food.name}

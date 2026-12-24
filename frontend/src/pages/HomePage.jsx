@@ -392,9 +392,14 @@ export const HomePage = () => {
             {foods.map((food) => (
               <div key={food._id} className="card-surface flex flex-col overflow-hidden">
                 <img
-                  src={food.image || 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80'}
+                  src={food.image || '/images/food-placeholder.svg'}
                   alt={food.name}
-                  className="h-40 w-full object-cover sm:h-44"
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = '/images/food-placeholder.svg';
+                  }}
+                  className="aspect-[16/10] w-full object-cover"
                 />
                 <div className="flex flex-1 flex-col p-3.5 sm:p-4">
                   <div className="flex items-center justify-between gap-2">

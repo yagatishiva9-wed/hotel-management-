@@ -243,9 +243,13 @@ export const MenuManagerPanel = () => {
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-3">
                       <img
-                        src={food.image || 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=200&q=80'}
+                        src={food.image || '/images/food-placeholder.svg'}
                         alt={food.name}
-                        className="h-10 w-10 rounded-lg object-cover"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/images/food-placeholder.svg';
+                        }}
+                        className="h-10 w-14 shrink-0 rounded-lg object-cover"
                       />
                       <div>
                         <p className="font-semibold text-navy">{food.name}</p>
