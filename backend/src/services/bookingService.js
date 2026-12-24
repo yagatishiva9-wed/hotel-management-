@@ -155,6 +155,13 @@ const runWithRoomLockAndTx = async (roomId, workFn) => {
   });
 };
 
+const markRoomReservedIfFree = async (roomId, session = null) => {
+  const update = { $set: { status: 'reserved' } };
+  return session
+    ? Room.updateOne({ _id: roomId, status: 'available' }, update, { session })
+    : Room.updateOne({ _id: roomId, status: 'available' }, update);
+};
+
 const createRoomBookingAtomic = async ({
   userId,
   roomId,
@@ -226,6 +233,10 @@ const createRoomBookingAtomic = async ({
       ? await RoomBooking.create([payload], { session })
       : [await RoomBooking.create(payload)];
 
+    if (initialStatus === 'Confirmed') {
+      await markRoomReservedIfFree(room._id, session);
+    }
+
     return created;
   });
 };
@@ -292,12 +303,14 @@ const transitionBookingStatusAtomic = async ({
     }
 
     booking.status = targetStatus;
-    if (targetStatus === 'Checked-in') {
+    if (targetStatus === 'Confirmed') {
+      await markRoomReservedIfFree(booking.room, session);
+    } else if (targetStatus === 'Checked-in') {
       booking.checkedInAt = new Date();
       await Room.updateOne({ _id: booking.room }, { $set: { status: 'occupied' } }, { session });
     } else if (targetStatus === 'Checked-out') {
       booking.checkedOutAt = new Date();
-      await Room.updateOne({ _id: booking.room }, { $set: { status: 'available' } }, { session });
+      await Room.updateOne({ _id: booking.room }, { $set: { status: 'cleaning' } }, { session });
     } else if (targetStatus === 'Cancelled') {
       booking.cancelledAt = new Date();
       booking.cancelReason = cancelReason || 'Cancelled by user';

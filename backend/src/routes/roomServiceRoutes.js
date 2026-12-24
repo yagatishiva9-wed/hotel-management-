@@ -5,6 +5,8 @@ const {
   getMyRoomServices,
   getAllRoomServices,
   updateRoomService,
+  getRoomBoard,
+  updateRoomStatus,
 } = require('../controllers/roomServiceController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const { handleValidation } = require('../middleware/validateMiddleware');
@@ -28,6 +30,18 @@ router.post(
 );
 
 router.get('/my', getMyRoomServices);
+router.get('/rooms', authorizeRoles('admin', 'receptionist'), getRoomBoard);
+router.put(
+  '/rooms/:id/status',
+  authorizeRoles('admin', 'receptionist'),
+  [
+    body('status')
+      .isIn(['available', 'occupied', 'cleaning', 'reserved'])
+      .withMessage('Invalid room status'),
+  ],
+  handleValidation,
+  updateRoomStatus
+);
 router.get('/', authorizeRoles('admin', 'receptionist'), getAllRoomServices);
 
 router.put(

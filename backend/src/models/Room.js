@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const ROOM_CATEGORIES = ['Single', 'Double', 'Deluxe', 'Family'];
-const ROOM_STATUSES = ['available', 'occupied', 'maintenance', 'reserved'];
+const ROOM_STATUSES = ['available', 'occupied', 'cleaning', 'maintenance', 'reserved'];
 
 const roomSchema = new mongoose.Schema(
   {

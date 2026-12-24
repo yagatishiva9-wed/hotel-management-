@@ -115,6 +115,9 @@ export const roomServicesApi = {
   getMy: () => api.get('/room-services/my').then((r) => r.data.data),
   getAll: (params) => api.get('/room-services', { params }).then((r) => r.data.data),
   update: (id, data) => api.put(`/room-services/${id}`, data).then((r) => r.data.data),
+  getRoomBoard: () => api.get('/room-services/rooms').then((r) => r.data.data),
+  updateRoomStatus: (id, status) =>
+    api.put(`/room-services/rooms/${id}/status`, { status }).then((r) => r.data.data),
 };
 
 export const invoicesApi = {

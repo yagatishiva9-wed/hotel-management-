@@ -248,7 +248,7 @@ export const RoomsManagerPanel = () => {
               onChange={(e) => setForm({ ...form, status: e.target.value })}
               className="input-field"
             >
-              {['available', 'occupied', 'reserved', 'maintenance'].map((s) => (
+              {['available', 'occupied', 'cleaning', 'reserved', 'maintenance'].map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>

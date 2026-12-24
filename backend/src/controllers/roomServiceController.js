@@ -1,6 +1,15 @@
-const { RoomServiceRequest, RoomBooking } = require('../models');
+const { Room, RoomServiceRequest, RoomBooking } = require('../models');
 const { AppError, sendSuccess } = require('../utils/apiResponse');
 const { nextSequenceNumber } = require('../utils/sequences');
+
+const ROOM_BOARD_STATUSES = ['available', 'occupied', 'cleaning', 'reserved'];
+const ROOM_BOARD_STATUS_MAP = {
+  available: 'free',
+  occupied: 'in_service',
+  maintenance: 'in_service',
+  cleaning: 'cleaning',
+  reserved: 'reserved',
+};
 
 const DEFAULT_SERVICE_CHARGES = {
   housekeeping: 0,
@@ -46,6 +55,12 @@ const createRoomService = async (req, res, next) => {
       paymentStatus: resolvedCharge === 0 ? 'Paid' : 'Unpaid',
       status: 'Pending',
     });
+
+    // A room with an active room service request is "In Service".
+    await Room.updateOne(
+      { _id: booking.room, status: { $nin: ['occupied', 'maintenance'] } },
+      { $set: { status: 'occupied' } }
+    );
 
     const populated = await RoomServiceRequest.findById(serviceReq._id)
       .populate('room', 'roomNumber title')
@@ -120,9 +135,119 @@ const updateRoomService = async (req, res, next) => {
   }
 };
 
+const buildRoomBoard = async () => {
+  const now = new Date();
+  const [rooms, bookings, openServices] = await Promise.all([
+    Room.find()
+      .sort({ roomNumber: 1 })
+      .select('roomNumber title category floor capacity status'),
+    RoomBooking.find({
+      status: { $in: ['Checked-in', 'Confirmed'] },
+      checkOut: { $gt: now },
+    })
+      .populate('user', 'name email phone')
+      .sort({ checkIn: 1 }),
+    RoomServiceRequest.find({ status: { $in: ['Pending', 'In Progress'] } }).select('room'),
+  ]);
+
+  const inHouseByRoom = new Map();
+  const upcomingByRoom = new Map();
+  bookings.forEach((b) => {
+    const key = String(b.room);
+    if (b.status === 'Checked-in' && !inHouseByRoom.has(key)) {
+      inHouseByRoom.set(key, b);
+    } else if (b.status === 'Confirmed' && b.checkIn <= now && !inHouseByRoom.has(key)) {
+      inHouseByRoom.set(key, b);
+    } else if (b.status === 'Confirmed' && !upcomingByRoom.has(key)) {
+      upcomingByRoom.set(key, b);
+    }
+  });
+
+  const serviceCountByRoom = new Map();
+  openServices.forEach((s) => {
+    const key = String(s.room);
+    serviceCountByRoom.set(key, (serviceCountByRoom.get(key) || 0) + 1);
+  });
+
+  const summary = { total: 0, free: 0, inService: 0, cleaning: 0, reserved: 0 };
+  const boardRooms = rooms.map((room) => {
+    const key = String(room._id);
+    const stay = inHouseByRoom.get(key) || null;
+    const upcoming = stay ? null : upcomingByRoom.get(key) || null;
+    const booking = stay || upcoming;
+    const boardStatus = ROOM_BOARD_STATUS_MAP[room.status] || 'free';
+
+    summary.total += 1;
+    if (boardStatus === 'free') summary.free += 1;
+    else if (boardStatus === 'in_service') summary.inService += 1;
+    else if (boardStatus === 'cleaning') summary.cleaning += 1;
+    else if (boardStatus === 'reserved') summary.reserved += 1;
+
+    return {
+      _id: room._id,
+      roomNumber: room.roomNumber,
+      title: room.title,
+      category: room.category,
+      floor: room.floor,
+      capacity: room.capacity,
+      status: room.status,
+      boardStatus,
+      guestName: booking?.user?.name || null,
+      guestPhone: booking?.user?.phone || null,
+      stay: booking
+        ? {
+            status: booking.status,
+            bookingNumber: booking.bookingNumber,
+            checkIn: booking.checkIn,
+            checkOut: booking.checkOut,
+            guests: booking.guests,
+          }
+        : null,
+      openServiceRequests: serviceCountByRoom.get(key) || 0,
+    };
+  });
+
+  return { summary, rooms: boardRooms };
+};
+
+const getRoomBoard = async (_req, res, next) => {
+  try {
+    const board = await buildRoomBoard();
+    return sendSuccess(res, board, 'Room status board retrieved');
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateRoomStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!ROOM_BOARD_STATUSES.includes(status)) {
+      return next(new AppError('Invalid room status.', 400));
+    }
+    const room = await Room.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status } },
+      { new: true, runValidators: true }
+    );
+    if (!room) {
+      return next(new AppError('Room not found.', 404));
+    }
+    return sendSuccess(
+      res,
+      { _id: room._id, roomNumber: room.roomNumber, status: room.status },
+      `Room ${room.roomNumber} status updated`
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   createRoomService,
   getMyRoomServices,
   getAllRoomServices,
   updateRoomService,
+  getRoomBoard,
+  updateRoomStatus,
 };
