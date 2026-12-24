@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BedDouble, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BedDouble, CheckCircle2, RefreshCw, X } from 'lucide-react';
 import { roomServicesApi } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
@@ -85,6 +85,8 @@ export const RoomServicesPanel = () => {
   const [filter, setFilter] = useState('all');
   const [updatingId, setUpdatingId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedRoomId, setSelectedRoomId] = useState('');
+  const requestsRef = useRef(null);
 
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
@@ -174,6 +176,21 @@ export const RoomServicesPanel = () => {
     return rooms.filter((r) => r.boardStatus === id).length;
   };
 
+  const selectedRoom = rooms.find((r) => r._id === selectedRoomId) || null;
+  const visibleRequests = selectedRoom
+    ? requests.filter((rs) => String(rs.room?._id || rs.room) === String(selectedRoom._id))
+    : requests;
+
+  const selectRoom = (roomId) => {
+    setSelectedRoomId(roomId);
+    if (roomId) {
+      // Bring the staff member to the service requests for the chosen room.
+      window.setTimeout(() => {
+        requestsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Room status board */}
@@ -261,10 +278,13 @@ export const RoomServicesPanel = () => {
             {filteredRooms.map((room) => {
               const meta = STATUS_META[room.boardStatus] || STATUS_META.free;
               const isUpdating = updatingId === room._id;
+              const isSelected = selectedRoomId === room._id;
               return (
                 <div
                   key={room._id}
-                  className={`flex flex-col rounded-xl border border-navy/10 border-l-4 bg-white p-4 shadow-sm transition hover:shadow-md ${meta.accent}`}
+                  className={`flex flex-col rounded-xl border border-navy/10 border-l-4 bg-white p-4 shadow-sm transition hover:shadow-md ${meta.accent} ${
+                    isSelected ? 'ring-2 ring-gold' : ''
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -323,6 +343,26 @@ export const RoomServicesPanel = () => {
                     </select>
                   </label>
                   <p className="mt-1 text-[11px] text-navy/45">{meta.hint}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => selectRoom(isSelected ? '' : room._id)}
+                    className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      isSelected
+                        ? 'border-navy bg-navy text-white'
+                        : 'border-navy/15 bg-white text-navy/75 hover:border-gold hover:text-navy'
+                    }`}
+                    aria-pressed={isSelected}
+                  >
+                    {isSelected ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Selected • Show All Rooms
+                      </>
+                    ) : (
+                      'Select Room for Service'
+                    )}
+                  </button>
                 </div>
               );
             })}
@@ -331,17 +371,61 @@ export const RoomServicesPanel = () => {
       </div>
 
       {/* Service requests */}
-      <div className="card-surface p-4 sm:p-6">
-        <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
-          In-House Room Service Requests ({requests.length})
-        </h2>
+      <div className="card-surface p-4 sm:p-6" ref={requestsRef}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
+            {selectedRoom
+              ? `Room Service Requests — Room ${selectedRoom.roomNumber} (${visibleRequests.length})`
+              : `In-House Room Service Requests (${visibleRequests.length})`}
+          </h2>
+          {selectedRoom && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-navy/55">
+                {selectedRoom.guestName ? `Guest: ${selectedRoom.guestName}` : 'No guest assigned'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedRoomId('')}
+                className="btn-outline py-1.5 px-3 text-xs"
+              >
+                <X className="h-3.5 w-3.5" />
+                Show All Rooms
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="mt-3 max-w-xs">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-navy/55">
+              Select Room
+            </span>
+            <select
+              value={selectedRoomId}
+              onChange={(e) => selectRoom(e.target.value)}
+              className="input-field py-2 text-sm"
+              aria-label="Select a room to manage its room service"
+            >
+              <option value="">All Rooms</option>
+              {rooms.map((r) => (
+                <option key={r._id} value={r._id}>
+                  Room {r.roomNumber} — {STATUS_META[r.boardStatus]?.label || 'Free'}
+                  {r.guestName ? ` — ${r.guestName}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {requestsLoading ? (
           <p className="mt-4 text-sm text-navy/60">Loading room service requests...</p>
-        ) : requests.length === 0 ? (
-          <p className="mt-4 text-sm text-navy/60">No room service requests yet.</p>
+        ) : visibleRequests.length === 0 ? (
+          <p className="mt-4 text-sm text-navy/60">
+            {selectedRoom
+              ? `No room service requests for Room ${selectedRoom.roomNumber} yet.`
+              : 'No room service requests yet.'}
+          </p>
         ) : (
           <div className="mt-4 divide-y divide-navy/10">
-            {requests.map((rs) => (
+            {visibleRequests.map((rs) => (
               <div key={rs._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
