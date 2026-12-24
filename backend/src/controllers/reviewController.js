@@ -33,7 +33,7 @@ const getReviews = async (req, res, next) => {
       .populate('user', 'name avatar')
       .populate('room', 'roomNumber title category')
       .populate('foodItem', 'name price image')
-      .sort({ createdAt: -1 });
+      .sort({ rating: -1, createdAt: -1 });
 
     return sendSuccess(res, reviews, 'Reviews retrieved successfully');
   } catch (err) {

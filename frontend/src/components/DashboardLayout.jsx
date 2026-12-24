@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Eye,
   Hotel,
-  Home,
   LogOut,
   Menu,
   X,
@@ -107,16 +106,18 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
         </nav>
 
         <div className="border-t border-white/10 p-3 space-y-2">
-          <Link
-            to="/"
-            title={collapsed ? (isAdmin ? 'View Customer Page' : 'Public Storefront') : undefined}
-            className={`flex items-center rounded-xl py-2 text-sm text-cream/85 hover:bg-white/10 hover:text-white ${
-              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
-            }`}
-          >
-            {isAdmin ? <Eye className="h-4 w-4 shrink-0 text-gold" /> : <Home className="h-4 w-4 shrink-0" />}
-            {!collapsed && <span>{isAdmin ? 'View Customer Page' : 'Public Storefront'}</span>}
-          </Link>
+          {isAdmin && (
+            <Link
+              to="/"
+              title={collapsed ? 'View Customer Page' : undefined}
+              className={`flex items-center rounded-xl py-2 text-sm text-cream/85 hover:bg-white/10 hover:text-white ${
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              }`}
+            >
+              <Eye className="h-4 w-4 shrink-0 text-gold" />
+              {!collapsed && <span>View Customer Page</span>}
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -232,14 +233,15 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
                 </div>
 
                 <div className="shrink-0 space-y-1.5 border-t border-white/10 p-3">
-                  <Link
-                    to="/"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm text-cream/85 hover:bg-white/10"
-                  >
-                    {isAdmin ? <Eye className="h-4 w-4 shrink-0 text-gold" /> : <Home className="h-4 w-4 shrink-0" />}{' '}
-                    {isAdmin ? 'View Customer Page' : 'Public Storefront'}
-                  </Link>
+                  {isAdmin && (
+                    <Link
+                      to="/"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm text-cream/85 hover:bg-white/10"
+                    >
+                      <Eye className="h-4 w-4 shrink-0 text-gold" /> View Customer Page
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={handleLogout}

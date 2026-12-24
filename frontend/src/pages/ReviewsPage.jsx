@@ -35,7 +35,10 @@ export const ReviewsPage = () => {
         roomsApi.getAll(),
         foodsApi.getAll(),
       ]);
-      setReviews(rev);
+      const sortedReviews = [...rev].sort(
+        (a, b) => (b.rating - a.rating) || (new Date(b.createdAt) - new Date(a.createdAt))
+      );
+      setReviews(sortedReviews);
       setRooms(rms);
       setFoods(fds);
       setForm((prev) => ({
