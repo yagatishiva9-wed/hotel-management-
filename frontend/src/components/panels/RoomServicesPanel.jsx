@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BedDouble, CheckCircle2, RefreshCw, X } from 'lucide-react';
+import { BedDouble, CheckCircle2, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { roomServicesApi } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { Modal } from '../Modal';
 import { StatusBadge } from '../StatusBadge';
 
 const POLL_INTERVAL_MS = 10000;
@@ -51,19 +52,41 @@ const STATUS_OPTIONS = [
 
 const FILTERS = [
   { id: 'all', label: 'All Rooms' },
-  { id: 'free', label: 'Free' },
-  { id: 'in_service', label: 'In Service' },
-  { id: 'cleaning', label: 'Cleaning' },
-  { id: 'reserved', label: 'Reserved' },
+  { id: 'free', label: 'Free Rooms' },
+  { id: 'in_service', label: 'In-Service Rooms' },
+  { id: 'cleaning', label: 'Cleaning Rooms' },
+  { id: 'reserved', label: 'Reserved Rooms' },
 ];
 
 const SUMMARY_CARDS = [
   { key: 'total', label: 'Total Rooms', dot: 'bg-navy', tone: 'text-navy' },
   { key: 'free', label: 'Free Rooms', dot: 'bg-emerald-500', tone: 'text-emerald-700' },
-  { key: 'inService', label: 'In Service', dot: 'bg-rose-500', tone: 'text-rose-700' },
+  { key: 'inService', label: 'Occupied / In Service', dot: 'bg-rose-500', tone: 'text-rose-700' },
   { key: 'cleaning', label: 'Cleaning', dot: 'bg-amber-400', tone: 'text-amber-700' },
   { key: 'reserved', label: 'Reserved', dot: 'bg-sky-500', tone: 'text-sky-700' },
 ];
+
+const SERVICE_TYPE_OPTIONS = [
+  { value: 'housekeeping', label: 'Housekeeping (Complimentary)' },
+  { value: 'extra_towels', label: 'Extra Towels (Complimentary)' },
+  { value: 'laundry', label: 'Laundry (₹350 default)' },
+  { value: 'maintenance', label: 'Maintenance (Complimentary)' },
+  { value: 'food_delivery', label: 'Food Delivery (₹150 default)' },
+  { value: 'other', label: 'Other' },
+];
+
+const computeSummary = (rooms) =>
+  rooms.reduce(
+    (acc, r) => {
+      acc.total += 1;
+      if (r.boardStatus === 'free') acc.free += 1;
+      else if (r.boardStatus === 'in_service') acc.inService += 1;
+      else if (r.boardStatus === 'cleaning') acc.cleaning += 1;
+      else if (r.boardStatus === 'reserved') acc.reserved += 1;
+      return acc;
+    },
+    { total: 0, free: 0, inService: 0, cleaning: 0, reserved: 0 }
+  );
 
 const RoomStatusBadge = ({ boardStatus }) => {
   const meta = STATUS_META[boardStatus] || STATUS_META.free;
@@ -83,6 +106,7 @@ export const RoomServicesPanel = () => {
   const [boardLoading, setBoardLoading] = useState(true);
   const [boardError, setBoardError] = useState('');
   const [filter, setFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState('');
@@ -90,6 +114,14 @@ export const RoomServicesPanel = () => {
 
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
+  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [creatingRequest, setCreatingRequest] = useState(false);
+  const [newForm, setNewForm] = useState({
+    roomId: '',
+    serviceType: 'housekeeping',
+    description: '',
+    chargeAmount: '',
+  });
 
   const loadBoard = useCallback(
     async ({ silent = false } = {}) => {
@@ -139,24 +171,89 @@ export const RoomServicesPanel = () => {
   const rooms = board.rooms || [];
   const summary = board.summary;
 
-  const filteredRooms = useMemo(
-    () => (filter === 'all' ? rooms : rooms.filter((r) => r.boardStatus === filter)),
-    [rooms, filter]
-  );
+  const filteredRooms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rooms.filter((r) => {
+      if (filter !== 'all' && r.boardStatus !== filter) return false;
+      if (!q) return true;
+      return (
+        String(r.roomNumber || '').toLowerCase().includes(q) ||
+        String(r.category || '').toLowerCase().includes(q) ||
+        String(r.guestName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [rooms, filter, searchQuery]);
 
   const handleStatusChange = async (room, nextStatus) => {
     if (nextStatus === room.status) return;
     setUpdatingId(room._id);
     try {
       const updated = await roomServicesApi.updateRoomStatus(room._id, nextStatus);
-      toast.success(`Room ${updated.roomNumber} is now ${STATUS_META[
-        Object.keys(STATUS_META).find((k) => STATUS_META[k].dbValue === nextStatus)
-      ]?.label || nextStatus}`);
+      const nextBoardStatus =
+        updated.boardStatus ||
+        Object.keys(STATUS_META).find((k) => STATUS_META[k].dbValue === nextStatus) ||
+        'free';
+      setBoard((prev) => {
+        const nextRooms = (prev.rooms || []).map((r) =>
+          r._id === room._id
+            ? { ...r, status: updated.status, boardStatus: nextBoardStatus }
+            : r
+        );
+        return { summary: computeSummary(nextRooms), rooms: nextRooms };
+      });
+      toast.success(
+        `Room ${updated.roomNumber} is now ${STATUS_META[nextBoardStatus]?.label || nextStatus}`
+      );
       await loadBoard({ silent: true });
     } catch (err) {
       toast.error(err.message);
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const checkedInRooms = useMemo(
+    () => rooms.filter((r) => r.stay?._id && r.stay?.status === 'Checked-in'),
+    [rooms]
+  );
+
+  const openNewServiceModal = (roomId = selectedRoomId) => {
+    const preferred =
+      checkedInRooms.find((r) => r._id === roomId)?._id || checkedInRooms[0]?._id || '';
+    setNewForm({
+      roomId: preferred,
+      serviceType: 'housekeeping',
+      description: '',
+      chargeAmount: '',
+    });
+    setNewModalOpen(true);
+  };
+
+  const handleCreateService = async (e) => {
+    e.preventDefault();
+    const targetRoom = rooms.find((r) => r._id === newForm.roomId);
+    if (!targetRoom?.stay?._id) {
+      toast.error('Please select a room with an active Checked-in guest.');
+      return;
+    }
+    setCreatingRequest(true);
+    try {
+      const payload = {
+        roomBookingId: targetRoom.stay._id,
+        serviceType: newForm.serviceType,
+        description: newForm.description.trim(),
+      };
+      if (newForm.chargeAmount !== '') {
+        payload.chargeAmount = Number(newForm.chargeAmount);
+      }
+      await roomServicesApi.create(payload);
+      toast.success(`Room service logged for Room ${targetRoom.roomNumber}`);
+      setNewModalOpen(false);
+      await Promise.all([loadRequests(), loadBoard({ silent: true })]);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setCreatingRequest(false);
     }
   };
 
@@ -234,32 +331,45 @@ export const RoomServicesPanel = () => {
           ))}
         </div>
 
-        {/* Filters */}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {FILTERS.map((f) => {
-            const active = filter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? 'border-navy bg-navy text-white'
-                    : 'border-navy/15 bg-white text-navy/70 hover:border-gold hover:text-navy'
-                }`}
-              >
-                {f.label}
-                <span
-                  className={`rounded-full px-1.5 text-[10px] font-bold ${
-                    active ? 'bg-white/20 text-white' : 'bg-sand text-navy/70'
+        {/* Filters & Search */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {FILTERS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'border-navy bg-navy text-white'
+                      : 'border-navy/15 bg-white text-navy/70 hover:border-gold hover:text-navy'
                   }`}
                 >
-                  {countFor(f.id)}
-                </span>
-              </button>
-            );
-          })}
+                  {f.label}
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-bold ${
+                      active ? 'bg-white/20 text-white' : 'bg-sand text-navy/70'
+                    }`}
+                  >
+                    {countFor(f.id)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-navy/45" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search room # or guest..."
+              className="input-field py-1.5 pl-8 text-xs"
+              aria-label="Search rooms by number, type, or guest name"
+            />
+          </div>
         </div>
 
         {/* Rooms grid */}
@@ -378,21 +488,37 @@ export const RoomServicesPanel = () => {
               ? `Room Service Requests — Room ${selectedRoom.roomNumber} (${visibleRequests.length})`
               : `In-House Room Service Requests (${visibleRequests.length})`}
           </h2>
-          {selectedRoom && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-navy/55">
-                {selectedRoom.guestName ? `Guest: ${selectedRoom.guestName}` : 'No guest assigned'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedRoomId('')}
-                className="btn-outline py-1.5 px-3 text-xs"
-              >
-                <X className="h-3.5 w-3.5" />
-                Show All Rooms
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRoom && (
+              <>
+                <span className="text-xs text-navy/55">
+                  {selectedRoom.guestName ? `Guest: ${selectedRoom.guestName}` : 'No guest assigned'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRoomId('')}
+                  className="btn-outline py-1.5 px-3 text-xs"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Show All Rooms
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => openNewServiceModal(selectedRoomId)}
+              disabled={checkedInRooms.length === 0}
+              title={
+                checkedInRooms.length === 0
+                  ? 'No checked-in rooms available for new service requests'
+                  : 'Log a new room service request'
+              }
+              className="btn-primary py-1.5 px-3 text-xs disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Service Request
+            </button>
+          </div>
         </div>
         <div className="mt-3 max-w-xs">
           <label className="block">
@@ -455,13 +581,22 @@ export const RoomServicesPanel = () => {
                     </button>
                   )}
                   {['Pending', 'In Progress'].includes(rs.status) && (
-                    <button
-                      type="button"
-                      onClick={() => handleUpdate(rs._id, { status: 'Completed' })}
-                      className="btn-primary py-1.5 px-3 text-xs"
-                    >
-                      Complete
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdate(rs._id, { status: 'Completed' })}
+                        className="btn-primary py-1.5 px-3 text-xs"
+                      >
+                        Complete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdate(rs._id, { status: 'Cancelled' })}
+                        className="btn-outline border-rose-200 py-1.5 px-3 text-xs text-rose-700 hover:bg-rose-50"
+                      >
+                        Cancel
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -469,6 +604,88 @@ export const RoomServicesPanel = () => {
           </div>
         )}
       </div>
+
+      <Modal
+        isOpen={newModalOpen}
+        onClose={() => setNewModalOpen(false)}
+        title="New Room Service Request"
+      >
+        <form onSubmit={handleCreateService} className="space-y-4">
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-navy/70">
+              Checked-in Room
+            </span>
+            <select
+              required
+              value={newForm.roomId}
+              onChange={(e) => setNewForm((prev) => ({ ...prev, roomId: e.target.value }))}
+              className="input-field"
+            >
+              {checkedInRooms.map((r) => (
+                <option key={r._id} value={r._id}>
+                  Room {r.roomNumber} ({r.category}) — {r.guestName || 'Guest'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-navy/70">
+              Service Type
+            </span>
+            <select
+              value={newForm.serviceType}
+              onChange={(e) =>
+                setNewForm((prev) => ({ ...prev, serviceType: e.target.value }))
+              }
+              className="input-field"
+            >
+              {SERVICE_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-navy/70">
+              Description
+            </span>
+            <textarea
+              required
+              rows={3}
+              placeholder="Describe the guest's request..."
+              value={newForm.description}
+              onChange={(e) =>
+                setNewForm((prev) => ({ ...prev, description: e.target.value }))
+              }
+              className="input-field"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-navy/70">
+              Charge Amount (₹, optional — leave blank for default)
+            </span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Default charge for service type"
+              value={newForm.chargeAmount}
+              onChange={(e) =>
+                setNewForm((prev) => ({ ...prev, chargeAmount: e.target.value }))
+              }
+              className="input-field"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={creatingRequest}
+            className="btn-primary w-full py-2.5 disabled:opacity-60"
+          >
+            {creatingRequest ? 'Submitting...' : 'Submit Room Service Request'}
+          </button>
+        </form>
+      </Modal>
     </div>
   );
 };

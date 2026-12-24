@@ -196,6 +196,7 @@ const buildRoomBoard = async () => {
       guestPhone: booking?.user?.phone || null,
       stay: booking
         ? {
+            _id: booking._id,
             status: booking.status,
             bookingNumber: booking.bookingNumber,
             checkIn: booking.checkIn,
@@ -235,7 +236,12 @@ const updateRoomStatus = async (req, res, next) => {
     }
     return sendSuccess(
       res,
-      { _id: room._id, roomNumber: room.roomNumber, status: room.status },
+      {
+        _id: room._id,
+        roomNumber: room.roomNumber,
+        status: room.status,
+        boardStatus: ROOM_BOARD_STATUS_MAP[room.status] || 'free',
+      },
       `Room ${room.roomNumber} status updated`
     );
   } catch (err) {

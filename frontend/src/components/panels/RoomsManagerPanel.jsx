@@ -7,6 +7,14 @@ import { formatCurrency } from '../../utils/formatters';
 import { StatusBadge } from '../StatusBadge';
 import { Modal } from '../Modal';
 
+const ROOM_STATUS_OPTIONS = [
+  { value: 'available', label: 'Free' },
+  { value: 'occupied', label: 'In Service' },
+  { value: 'cleaning', label: 'Cleaning' },
+  { value: 'reserved', label: 'Reserved' },
+  { value: 'maintenance', label: 'Maintenance' },
+];
+
 export const RoomsManagerPanel = () => {
   const { user } = useAuth();
   const toast = useToast();
@@ -129,6 +137,19 @@ export const RoomsManagerPanel = () => {
     }
   };
 
+  const handleQuickStatusChange = async (room, nextStatus) => {
+    if (nextStatus === room.status) return;
+    try {
+      await roomsApi.update(room._id, { status: nextStatus });
+      const label =
+        ROOM_STATUS_OPTIONS.find((opt) => opt.value === nextStatus)?.label || nextStatus;
+      toast.success(`Room ${room.roomNumber} status updated to ${label}`);
+      loadRooms();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,23 +178,37 @@ export const RoomsManagerPanel = () => {
               <p className="mt-1 text-sm font-semibold text-gold-dark">
                 {formatCurrency(r.nightlyPrice)} / night • Cap: {r.capacity}
               </p>
-              <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => openModal(r)}
-                  className="btn-outline py-1 px-2.5 text-xs"
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <select
+                  value={r.status}
+                  onChange={(e) => handleQuickStatusChange(r, e.target.value)}
+                  className="input-field py-1.5 text-xs"
+                  aria-label={`Change status for room ${r.roomNumber}`}
                 >
-                  <Edit2 className="h-3.5 w-3.5" /> Edit
-                </button>
-                {user?.role === 'admin' && (
+                  {ROOM_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex shrink-0 gap-2">
                   <button
                     type="button"
-                    onClick={() => handleDelete(r._id)}
-                    className="btn-outline py-1 px-2.5 text-xs border-rose-200 text-rose-700"
+                    onClick={() => openModal(r)}
+                    className="btn-outline py-1 px-2.5 text-xs"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Edit2 className="h-3.5 w-3.5" /> Edit
                   </button>
-                )}
+                  {user?.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(r._id)}
+                      className="btn-outline py-1 px-2.5 text-xs border-rose-200 text-rose-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -248,9 +283,9 @@ export const RoomsManagerPanel = () => {
               onChange={(e) => setForm({ ...form, status: e.target.value })}
               className="input-field"
             >
-              {['available', 'occupied', 'cleaning', 'reserved', 'maintenance'].map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {ROOM_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </select>
