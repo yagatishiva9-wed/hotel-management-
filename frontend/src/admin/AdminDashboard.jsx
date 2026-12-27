@@ -374,6 +374,9 @@ export const AdminDashboard = () => {
                 onChange={(e) => setSettings({ ...settings, taxRate: e.target.value })}
                 className="input-field mt-1"
               />
+              <p className="mt-1 text-xs text-navy/60">
+                Split equally: CGST ({Number(settings.taxRate || 0) / 2}%) + SGST ({Number(settings.taxRate || 0) / 2}%) = Total GST ({Number(settings.taxRate || 0)}%).
+              </p>
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">

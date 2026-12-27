@@ -73,9 +73,29 @@ const invoiceSchema = new mongoose.Schema(
       default: 5,
       min: 0,
     },
+    cgstRate: {
+      type: Number,
+      default: 2.5,
+      min: 0,
+    },
+    sgstRate: {
+      type: Number,
+      default: 2.5,
+      min: 0,
+    },
     taxAmount: {
       type: Number,
       required: true,
+      min: 0,
+    },
+    cgstAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    sgstAmount: {
+      type: Number,
+      default: 0,
       min: 0,
     },
     totalAmount: {

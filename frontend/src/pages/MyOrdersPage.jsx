@@ -105,7 +105,9 @@ export const MyOrdersPage = () => {
 
                   <div className="flex items-baseline gap-2 sm:block sm:text-right">
                     <p className="text-lg font-bold text-navy">{formatCurrency(ord.totalAmount)}</p>
-                    <p className="text-[11px] text-navy/55">Incl. GST ({ord.taxRate}%)</p>
+                    <p className="text-[11px] text-navy/55">
+                      Incl. {ord.taxRate}% GST (CGST {ord.taxRate / 2}% + SGST {ord.taxRate / 2}%)
+                    </p>
                   </div>
                 </div>
 

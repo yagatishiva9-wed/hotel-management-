@@ -25,6 +25,16 @@ export const formatCurrency = (amount) => {
   }).format(num);
 };
 
+export const splitGst = (taxRate = 5, taxAmount = 0) => {
+  const rate = Number(taxRate ?? 5);
+  const amount = Math.round((Number(taxAmount || 0) + Number.EPSILON) * 100) / 100;
+  const cgstRate = Math.round((rate / 2 + Number.EPSILON) * 100) / 100;
+  const sgstRate = Math.round((rate - cgstRate + Number.EPSILON) * 100) / 100;
+  const cgstAmount = Math.round((amount / 2 + Number.EPSILON) * 100) / 100;
+  const sgstAmount = Math.round((amount - cgstAmount + Number.EPSILON) * 100) / 100;
+  return { taxRate: rate, cgstRate, sgstRate, taxAmount: amount, cgstAmount, sgstAmount };
+};
+
 export const formatDate = (dateStr) => {
   if (!dateStr) return '—';
   return new Date(dateStr).toLocaleDateString('en-IN', {

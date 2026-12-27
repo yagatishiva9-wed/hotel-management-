@@ -37,7 +37,11 @@ const calculatePricing = async ({ subtotal, couponCode = '', manualDiscount = 0 
 
   const taxableAmount = roundCurrency(Math.max(0, cleanSubtotal - discountAmount));
   const taxRate = settings.taxRate;
+  const cgstRate = roundCurrency(taxRate / 2);
+  const sgstRate = roundCurrency(taxRate - cgstRate);
   const taxAmount = roundCurrency((taxableAmount * taxRate) / 100);
+  const cgstAmount = roundCurrency((taxableAmount * cgstRate) / 100);
+  const sgstAmount = roundCurrency(taxAmount - cgstAmount);
   const totalAmount = roundCurrency(taxableAmount + taxAmount);
 
   return {
@@ -45,7 +49,11 @@ const calculatePricing = async ({ subtotal, couponCode = '', manualDiscount = 0 
     discountAmount,
     couponCode: appliedCoupon,
     taxRate,
+    cgstRate,
+    sgstRate,
     taxAmount,
+    cgstAmount,
+    sgstAmount,
     totalAmount,
   };
 };

@@ -5,14 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { roleDashboardPath } from '../utils/formatters';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Customer', email: 'customer@grandhorizon.com' },
-  { label: 'Admin', email: 'admin@grandhorizon.com' },
-  { label: 'Manager', email: 'manager@grandhorizon.com' },
-  { label: 'Receptionist', email: 'reception@grandhorizon.com' },
-  { label: 'Kitchen', email: 'kitchen@grandhorizon.com' },
-];
-
 export const LoginPage = () => {
   const { login } = useAuth();
   const toast = useToast();
@@ -109,24 +101,6 @@ export const LoginPage = () => {
             {submitting ? 'Signing In...' : 'Sign In'}
           </button>
         </form>
-
-        <div className="mt-6 border-t border-navy/10 pt-5">
-          <p className="text-center text-xs font-semibold uppercase tracking-wider text-navy/50">
-            Quick Fill Demo Accounts (Password@123)
-          </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => setForm({ email: acc.email, password: 'Password@123' })}
-                className="rounded-lg border border-navy/15 bg-sand/60 px-2.5 py-1 text-xs font-medium text-navy hover:border-gold hover:bg-gold/20"
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
         <p className="mt-6 text-center text-sm text-navy/70">
           New to Grand Horizon?{' '}

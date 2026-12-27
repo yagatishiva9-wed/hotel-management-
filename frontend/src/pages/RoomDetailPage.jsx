@@ -12,6 +12,7 @@ import {
   formatCurrency,
   formatDate,
   getTodayLocalISO,
+  splitGst,
 } from '../utils/formatters';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { StarRating } from '../components/StarRating';
@@ -468,24 +469,35 @@ export const RoomDetailPage = () => {
                 />
               </div>
 
-              {nights > 0 && (
-                <div className="rounded-xl bg-sand/60 p-4 space-y-2 text-sm">
-                  <div className="flex justify-between text-navy/75">
-                    <span>
-                      {formatCurrency(effectiveNightlyPrice)} × {nights} night(s)
-                    </span>
-                    <span>{formatCurrency(estimatedSubtotal)}</span>
+              {nights > 0 && (() => {
+                const gst = splitGst(taxRate, estimatedTax);
+                return (
+                  <div className="rounded-xl bg-sand/60 p-4 space-y-2 text-sm">
+                    <div className="flex justify-between text-navy/75">
+                      <span>
+                        {formatCurrency(effectiveNightlyPrice)} × {nights} night(s)
+                      </span>
+                      <span>{formatCurrency(estimatedSubtotal)}</span>
+                    </div>
+                    <div className="flex justify-between text-navy/75">
+                      <span>Estimated CGST ({gst.cgstRate}%)</span>
+                      <span>{formatCurrency(gst.cgstAmount)}</span>
+                    </div>
+                    <div className="flex justify-between text-navy/75">
+                      <span>Estimated SGST ({gst.sgstRate}%)</span>
+                      <span>{formatCurrency(gst.sgstAmount)}</span>
+                    </div>
+                    <div className="flex justify-between font-medium text-navy/85">
+                      <span>Total GST ({gst.taxRate}%)</span>
+                      <span>{formatCurrency(gst.taxAmount)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-navy/10 pt-2 font-bold text-navy">
+                      <span>Estimated Total</span>
+                      <span>{formatCurrency(estimatedSubtotal + estimatedTax)}</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-navy/75">
-                    <span>Estimated GST ({taxRate}%)</span>
-                    <span>{formatCurrency(estimatedTax)}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-navy/10 pt-2 font-bold text-navy">
-                    <span>Estimated Total</span>
-                    <span>{formatCurrency(estimatedSubtotal + estimatedTax)}</span>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {user?.role === 'admin' ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-center text-xs font-semibold text-amber-800">

@@ -7,7 +7,7 @@ import { useLocationPricing } from '../context/LocationContext';
 import { groupLocationsByRegion } from '../utils/locations';
 import { useToast } from '../context/ToastContext';
 import { bookingsApi, ordersApi, paymentsApi, tablesApi } from '../services/api';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, splitGst } from '../utils/formatters';
 import { RazorpayModal } from '../components/RazorpayModal';
 
 export const CartPage = () => {
@@ -335,10 +335,25 @@ export const CartPage = () => {
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-navy/75">
-                <span>Estimated GST ({taxRate}%)</span>
-                <span>{formatCurrency(taxEstimate)}</span>
-              </div>
+              {(() => {
+                const gst = splitGst(taxRate, taxEstimate);
+                return (
+                  <>
+                    <div className="flex justify-between text-navy/75">
+                      <span>Estimated CGST ({gst.cgstRate}%)</span>
+                      <span>{formatCurrency(gst.cgstAmount)}</span>
+                    </div>
+                    <div className="flex justify-between text-navy/75">
+                      <span>Estimated SGST ({gst.sgstRate}%)</span>
+                      <span>{formatCurrency(gst.sgstAmount)}</span>
+                    </div>
+                    <div className="flex justify-between font-medium text-navy/85">
+                      <span>Total GST ({gst.taxRate}%)</span>
+                      <span>{formatCurrency(gst.taxAmount)}</span>
+                    </div>
+                  </>
+                );
+              })()}
               <div className="flex justify-between border-t border-navy/10 pt-2 text-base font-bold text-navy">
                 <span>Estimated Total</span>
                 <span>{formatCurrency(subtotal + taxEstimate)}</span>

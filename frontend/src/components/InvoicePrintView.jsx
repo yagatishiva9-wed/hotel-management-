@@ -1,9 +1,14 @@
 import { Printer } from 'lucide-react';
-import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
+import { formatCurrency, formatDate, formatDateTime, splitGst } from '../utils/formatters';
 import { StatusBadge } from './StatusBadge';
 
 export const InvoicePrintView = ({ invoice, onPayNow }) => {
   if (!invoice) return null;
+  const gst = splitGst(invoice.taxRate, invoice.taxAmount);
+  const cgstRate = invoice.cgstRate ?? gst.cgstRate;
+  const sgstRate = invoice.sgstRate ?? gst.sgstRate;
+  const cgstAmount = invoice.cgstAmount > 0 || invoice.taxAmount === 0 ? (invoice.cgstAmount ?? gst.cgstAmount) : gst.cgstAmount;
+  const sgstAmount = invoice.sgstAmount > 0 || invoice.taxAmount === 0 ? (invoice.sgstAmount ?? gst.sgstAmount) : gst.sgstAmount;
 
   return (
     <div className="print-only-area rounded-2xl border border-navy/15 bg-white p-4 shadow-card sm:p-10">
@@ -104,8 +109,16 @@ export const InvoicePrintView = ({ invoice, onPayNow }) => {
             </div>
           )}
           <div className="flex justify-between text-navy/75">
-            <span>GST ({invoice.taxRate}%)</span>
-            <span>{formatCurrency(invoice.taxAmount)}</span>
+            <span>CGST ({cgstRate}%)</span>
+            <span>{formatCurrency(cgstAmount)}</span>
+          </div>
+          <div className="flex justify-between text-navy/75">
+            <span>SGST ({sgstRate}%)</span>
+            <span>{formatCurrency(sgstAmount)}</span>
+          </div>
+          <div className="flex justify-between font-medium text-navy/85">
+            <span>Total GST ({gst.taxRate}%)</span>
+            <span>{formatCurrency(gst.taxAmount)}</span>
           </div>
           <div className="flex justify-between border-t border-navy/15 pt-2 text-lg font-bold text-navy">
             <span>Grand Total</span>

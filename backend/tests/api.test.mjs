@@ -315,9 +315,9 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
         user: customerUser._id,
         items: [{ foodItem: food1._id, name: food1.name, price: 600, quantity: 1 }],
         subtotal: 600,
-        taxRate: 12,
-        taxAmount: 72,
-        totalAmount: 672,
+        taxRate: 5,
+        taxAmount: 30,
+        totalAmount: 630,
         status: 'Confirmed',
       });
 
