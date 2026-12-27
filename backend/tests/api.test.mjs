@@ -708,4 +708,53 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
       expect(tableNoLoc.body.message).toMatch(/select a location/i);
     });
   });
+
+  describe('Password Reset Flow', () => {
+    it('generates a reset token, rejects invalid tokens, and allows login with the new password', async () => {
+      const unknownRes = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'nobody@grandhorizon.com' });
+      expect(unknownRes.status).toBe(404);
+
+      const forgotRes = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'customer@grandhorizon.com' });
+      expect(forgotRes.status).toBe(200);
+      expect(forgotRes.body.data.resetToken).toBeTruthy();
+
+      const badReset = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ token: 'invalid-token-value', newPassword: 'NewPassword@123' });
+      expect(badReset.status).toBe(400);
+
+      const resetRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({
+          token: forgotRes.body.data.resetToken,
+          newPassword: 'NewPassword@123',
+        });
+      expect(resetRes.status).toBe(200);
+
+      // Old password fails, new password succeeds
+      const oldLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'customer@grandhorizon.com', password: 'Password@123' });
+      expect(oldLogin.status).toBe(401);
+
+      const newLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'customer@grandhorizon.com', password: 'NewPassword@123' });
+      expect(newLogin.status).toBe(200);
+      expect(newLogin.body.data.token).toBeTruthy();
+
+      // Reusing the same token fails
+      const reuseRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({
+          token: forgotRes.body.data.resetToken,
+          newPassword: 'AnotherPassword@123',
+        });
+      expect(reuseRes.status).toBe(400);
+    });
+  });
 });

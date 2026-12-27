@@ -26,6 +26,7 @@ import {
   roleLabel,
 } from '../utils/formatters';
 import { StatusBadge } from '../components/StatusBadge';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const ProfilePage = () => {
   const { user, refreshProfile } = useAuth();
@@ -426,25 +427,25 @@ export const ProfilePage = () => {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                   Current Password
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
+                  wrapperClassName="mt-1"
                   required
                   value={pwForm.currentPassword}
                   onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
-                  className="input-field mt-1"
+                  autoComplete="current-password"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                   New Password
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
+                  wrapperClassName="mt-1"
                   required
                   minLength={6}
                   value={pwForm.newPassword}
                   onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
-                  className="input-field mt-1"
+                  autoComplete="new-password"
                 />
               </div>
               <button type="submit" className="btn-outline w-full sm:w-auto">

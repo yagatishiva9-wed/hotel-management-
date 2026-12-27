@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Hotel } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const RegisterPage = () => {
   const { register } = useAuth();
@@ -131,12 +132,12 @@ export const RegisterPage = () => {
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/70">
                 Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
+                wrapperClassName="mt-1"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className="input-field mt-1"
                 placeholder="Min 6 characters"
+                autoComplete="new-password"
               />
               {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password}</p>}
             </div>
@@ -144,12 +145,12 @@ export const RegisterPage = () => {
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/70">
                 Confirm Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
+                wrapperClassName="mt-1"
                 value={form.confirmPassword}
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                className="input-field mt-1"
                 placeholder="Re-enter password"
+                autoComplete="new-password"
               />
               {errors.confirmPassword && (
                 <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword}</p>

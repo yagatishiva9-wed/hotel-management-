@@ -4,6 +4,7 @@ import { Hotel, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { roleDashboardPath } from '../utils/formatters';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const LoginPage = () => {
   const { login } = useAuth();
@@ -81,19 +82,25 @@ export const LoginPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-navy/70">
-              Password
-            </label>
-            <div className="relative mt-1.5">
-              <Lock className="absolute left-3 top-3.5 h-4 w-4 text-navy/40 sm:top-3" />
-              <input
-                type="password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="••••••••"
-                className="input-field pl-10"
-              />
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-navy/70">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-gold-dark hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
+            <PasswordInput
+              icon={Lock}
+              wrapperClassName="mt-1.5"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="••••••••"
+              autoComplete="current-password"
+            />
             {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password}</p>}
           </div>
 

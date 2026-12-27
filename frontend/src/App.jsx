@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { RoomDetailPage } from './pages/RoomDetailPage';
 import { MenuPage } from './pages/MenuPage';
@@ -118,6 +119,14 @@ function App() {
                     element={
                       <BlockAdminRoute>
                         <RegisterPage />
+                      </BlockAdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/forgot-password"
+                    element={
+                      <BlockAdminRoute>
+                        <ForgotPasswordPage />
                       </BlockAdminRoute>
                     }
                   />

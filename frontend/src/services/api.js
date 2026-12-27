@@ -36,6 +36,8 @@ export const authApi = {
   getProfile: () => api.get('/auth/profile').then((r) => r.data.data),
   updateProfile: (data) => api.put('/auth/profile', data).then((r) => r.data.data),
   changePassword: (data) => api.put('/auth/change-password', data).then((r) => r.data),
+  forgotPassword: (data) => api.post('/auth/forgot-password', data).then((r) => r.data.data),
+  resetPassword: (data) => api.post('/auth/reset-password', data).then((r) => r.data),
 };
 
 export const roomsApi = {
