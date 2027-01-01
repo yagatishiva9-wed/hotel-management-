@@ -718,7 +718,7 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
 
       const forgotRes = await request(app)
         .post('/api/auth/forgot-password')
-        .send({ email: 'customer@grandhorizon.com' });
+        .send({ email: 'customer@test.com' });
       expect(forgotRes.status).toBe(200);
       expect(forgotRes.body.data.resetToken).toBeTruthy();
 
@@ -738,12 +738,12 @@ describe('Grand Horizon Backend API — Booking Conflicts, Payments & RBAC', () 
       // Old password fails, new password succeeds
       const oldLogin = await request(app)
         .post('/api/auth/login')
-        .send({ email: 'customer@grandhorizon.com', password: 'Password@123' });
+        .send({ email: 'customer@test.com', password: 'Password@123' });
       expect(oldLogin.status).toBe(401);
 
       const newLogin = await request(app)
         .post('/api/auth/login')
-        .send({ email: 'customer@grandhorizon.com', password: 'NewPassword@123' });
+        .send({ email: 'customer@test.com', password: 'NewPassword@123' });
       expect(newLogin.status).toBe(200);
       expect(newLogin.body.data.token).toBeTruthy();
 

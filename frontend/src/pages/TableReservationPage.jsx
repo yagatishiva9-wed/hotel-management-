@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   Star,
@@ -21,6 +22,11 @@ import {
 } from '../utils/formatters';
 import { StatusBadge } from '../components/StatusBadge';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { LocationSelect } from '../components/LocationSelect';
+import { DatePickerInput } from '../components/DatePickerInput';
+import { TimeSlotSelect } from '../components/TimeSlotSelect';
+import { GuestSelect } from '../components/GuestSelect';
+import { RestaurantSelect } from '../components/RestaurantSelect';
 
 const TIME_SLOTS = ['12:30', '13:30', '18:30', '19:30', '20:30', '21:30'];
 
@@ -42,6 +48,32 @@ export const TableReservationPage = () => {
 
   const [restaurants, setRestaurants] = useState([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
+  const carouselRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateCarouselArrows = useCallback(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    updateCarouselArrows();
+    const ro = new ResizeObserver(updateCarouselArrows);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [restaurants, updateCarouselArrows]);
+
+  const scrollRestaurants = (direction) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const distance = Math.max(240, Math.round(el.clientWidth * 0.8));
+    el.scrollBy({ left: direction * distance, behavior: 'smooth' });
+  };
   const [selectedRestaurantId, setSelectedRestaurantId] = useState('');
 
   const [date, setDate] = useState(defaultDate);
@@ -249,10 +281,35 @@ export const TableReservationPage = () => {
         </div>
       )}
 
-      {/* Restaurant Selector Grid */}
+      {/* Restaurant Selector Carousel (Mobile/Tablet) & Grid (Desktop) */}
       {restaurants.length > 0 && (
-        <section className="mt-6 sm:mt-8" aria-label="Select a restaurant">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="relative mt-6 sm:mt-8" aria-label="Select a restaurant">
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollRestaurants(-1)}
+              aria-label="Scroll restaurants left"
+              className="absolute -left-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-navy/15 bg-white text-navy shadow-lg transition hover:bg-sand active:scale-95 lg:hidden"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          )}
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollRestaurants(1)}
+              aria-label="Scroll restaurants right"
+              className="absolute -right-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-navy/15 bg-white text-navy shadow-lg transition hover:bg-sand active:scale-95 lg:hidden"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          )}
+
+          <div
+            ref={carouselRef}
+            onScroll={updateCarouselArrows}
+            className="no-scrollbar -mx-1 flex flex-nowrap gap-3.5 overflow-x-auto px-1 py-2 snap-x snap-mandatory lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:p-0"
+          >
             {restaurants.map((rest) => {
               const isSelected = rest._id === selectedRestaurantId;
               return (
@@ -260,7 +317,7 @@ export const TableReservationPage = () => {
                   key={rest._id}
                   type="button"
                   onClick={() => handleSelectRestaurant(rest)}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition ${
+                  className={`group flex w-[78vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border text-left transition sm:w-[46%] sm:max-w-none lg:w-auto lg:shrink ${
                     isSelected
                       ? 'border-gold bg-white shadow-lg ring-2 ring-gold'
                       : 'border-navy/10 bg-white hover:border-navy/30 hover:shadow-md'
@@ -352,32 +409,22 @@ export const TableReservationPage = () => {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-3">
         {/* Form */}
-        <form onSubmit={handleBookTable} className="card-surface h-fit space-y-4 p-4 sm:p-6">
+        <form onSubmit={handleBookTable} className="card-surface h-fit w-full min-w-0 space-y-4 p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-navy">Reservation Details</h2>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
               Location (Required)
             </label>
-            <select
+            <LocationSelect
+              locations={locations}
               value={locationCode}
-              onChange={(e) => setLocationCode(e.target.value)}
-              className="input-field mt-1"
-              required
-            >
-              <option value="">Select Location First</option>
-              {groupLocationsByRegion(locations).map((group) => (
-                <optgroup key={group.region} label={group.region}>
-                  {group.items.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.name} — {loc.area}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+              onChange={setLocationCode}
+              placeholder="Select Location First"
+              ariaLabel="Location (Required)"
+            />
             {hasSelectedLocation && (
               <p className="mt-1 text-[11px] font-medium text-gold-dark">
                 Selected: {selectedLocation.label}
@@ -386,25 +433,16 @@ export const TableReservationPage = () => {
           </div>
 
           {restaurants.length > 0 && (
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Restaurant
               </label>
-              <select
+              <RestaurantSelect
+                restaurants={restaurants}
                 value={selectedRestaurantId}
-                onChange={(e) => {
-                  const chosen = restaurants.find((r) => r._id === e.target.value);
-                  if (chosen) handleSelectRestaurant(chosen);
-                }}
-                className="input-field mt-1"
-                required
-              >
-                {restaurants.map((r) => (
-                  <option key={r._id} value={r._id}>
-                    {r.name} — {r.cuisine}
-                  </option>
-                ))}
-              </select>
+                onChange={handleSelectRestaurant}
+                ariaLabel="Restaurant"
+              />
             </div>
           )}
 
@@ -412,17 +450,13 @@ export const TableReservationPage = () => {
             <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
               Date (Today or Future)
             </label>
-            <div className="relative mt-1">
-              <Calendar className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
-              <input
-                type="date"
-                min={todayISO}
-                value={date}
-                onChange={(e) => handleDateChange(e.target.value)}
-                required
-                className="input-field pl-9"
-              />
-            </div>
+            <DatePickerInput
+              value={date}
+              min={todayISO}
+              onChange={handleDateChange}
+              label="Select Reservation Date"
+              ariaLabel="Date (Today or Future)"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
@@ -430,45 +464,29 @@ export const TableReservationPage = () => {
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Time Slot
               </label>
-              <div className="relative mt-1">
-                <Clock className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
-                <select
-                  value={timeSlot}
-                  onChange={(e) => {
-                    setTimeSlot(e.target.value);
-                    setSelectedTableId('');
-                  }}
-                  className="input-field pl-9"
-                >
-                  {TIME_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <TimeSlotSelect
+                value={timeSlot}
+                options={TIME_SLOTS}
+                onChange={(val) => {
+                  setTimeSlot(val);
+                  setSelectedTableId('');
+                }}
+                ariaLabel="Time Slot"
+              />
             </div>
             <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Party Size
               </label>
-              <div className="relative mt-1">
-                <Users className="absolute left-3 top-3.5 h-4 w-4 text-gold-dark sm:top-3" />
-                <select
-                  value={partySize}
-                  onChange={(e) => {
-                    setPartySize(Number(e.target.value));
-                    setSelectedTableId('');
-                  }}
-                  className="input-field pl-9"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                    <option key={n} value={n}>
-                      {n} {n === 1 ? 'Guest' : 'Guests'}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <GuestSelect
+                value={partySize}
+                options={[1, 2, 3, 4, 5, 6, 7, 8]}
+                onChange={(val) => {
+                  setPartySize(val);
+                  setSelectedTableId('');
+                }}
+                ariaLabel="Party Size"
+              />
             </div>
           </div>
 
@@ -532,7 +550,7 @@ export const TableReservationPage = () => {
         </form>
 
         {/* Table Picker + My Reservations */}
-        <div className="space-y-6 sm:space-y-8 lg:col-span-2">
+        <div className="min-w-0 space-y-6 sm:space-y-8 lg:col-span-2">
           <div className="card-surface p-4 sm:p-6">
             <h2 className="font-serif text-lg font-bold text-navy sm:text-xl">
               Live Table Availability

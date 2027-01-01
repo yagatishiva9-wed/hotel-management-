@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { StarRating } from '../components/StarRating';
 import { formatDate } from '../utils/formatters';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { CustomSelect } from '../components/CustomSelect';
 
 export const ReviewsPage = () => {
   const { isAuthenticated } = useAuth();
@@ -96,13 +97,13 @@ export const ReviewsPage = () => {
             Ratings & Reviews
           </h1>
         </div>
-        <div className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="flex flex-wrap gap-2">
           {['all', 'room', 'food'].map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setFilterType(t)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition sm:px-4 sm:text-sm ${
                 filterType === t
                   ? 'bg-navy text-gold'
                   : 'border border-navy/15 bg-white text-navy/75'
@@ -119,53 +120,55 @@ export const ReviewsPage = () => {
         <form onSubmit={handleSubmit} className="card-surface h-fit space-y-4 p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-navy">Share Your Experience</h2>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
               Review Category
             </label>
-            <select
+            <CustomSelect
               value={form.targetType}
-              onChange={(e) => setForm({ ...form, targetType: e.target.value })}
-              className="input-field mt-1"
-            >
-              <option value="room">Suite / Room Stay</option>
-              <option value="food">Restaurant Dish</option>
-            </select>
+              onChange={(val) => setForm({ ...form, targetType: val })}
+              options={[
+                { value: 'room', label: 'Suite / Room Stay' },
+                { value: 'food', label: 'Restaurant Dish' },
+              ]}
+              sheetTitle="Select Review Category"
+              ariaLabel="Review Category"
+            />
           </div>
 
           {form.targetType === 'room' ? (
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Select Room
               </label>
-              <select
+              <CustomSelect
                 value={form.roomId}
-                onChange={(e) => setForm({ ...form, roomId: e.target.value })}
-                className="input-field mt-1"
-              >
-                {rooms.map((r) => (
-                  <option key={r._id} value={r._id}>
-                    Room {r.roomNumber} — {r.title}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, roomId: val })}
+                options={rooms.map((r) => ({
+                  value: r._id,
+                  label: `Room ${r.roomNumber} — ${r.title}`,
+                }))}
+                placeholder="Select a room"
+                sheetTitle="Select Room"
+                ariaLabel="Select Room"
+              />
             </div>
           ) : (
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
                 Select Dish
               </label>
-              <select
+              <CustomSelect
                 value={form.foodItemId}
-                onChange={(e) => setForm({ ...form, foodItemId: e.target.value })}
-                className="input-field mt-1"
-              >
-                {foods.map((f) => (
-                  <option key={f._id} value={f._id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, foodItemId: val })}
+                options={foods.map((f) => ({
+                  value: f._id,
+                  label: f.name,
+                }))}
+                placeholder="Select a dish"
+                sheetTitle="Select Dish"
+                ariaLabel="Select Dish"
+              />
             </div>
           )}
 
@@ -208,8 +211,8 @@ export const ReviewsPage = () => {
           {reviews.map((rev) => (
             <div key={rev._id} className="card-surface p-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold uppercase text-gold-dark">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="max-w-full truncate rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold uppercase text-gold-dark">
                     {rev.targetType === 'room'
                       ? `${rev.room?.title || 'Room'} (#${rev.room?.roomNumber || ''})`
                       : rev.foodItem?.name || 'Dining'}

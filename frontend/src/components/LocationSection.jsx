@@ -17,6 +17,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useLocationPricing } from '../context/LocationContext';
+import { MobileInteractiveMap } from './MobileInteractiveMap';
 
 export const LOCATION_DETAILS = {
   mumbai: {
@@ -1148,15 +1149,15 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
         <div className="mt-6 grid gap-5 sm:mt-8 lg:grid-cols-5 lg:gap-6">
           {/* Left: Interactive Map focusing on Hotel & Nearby Restaurants */}
           <div className="card-surface flex flex-col overflow-hidden lg:col-span-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/10 bg-cream/70 px-3 py-2.5 sm:px-4">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 border-b border-navy/10 bg-cream/70 px-3 py-2.5 sm:px-4">
+              <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setMapMode('property');
                     setCustomMapLabel('');
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
                     mapMode === 'property'
                       ? 'bg-navy text-gold shadow-sm'
                       : 'border border-navy/15 bg-white text-navy/75 hover:border-navy'
@@ -1170,7 +1171,7 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
                     setMapMode('restaurants');
                     setCustomMapLabel('');
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
                     mapMode === 'restaurants'
                       ? 'bg-navy text-gold shadow-sm'
                       : 'border border-navy/15 bg-white text-navy/75 hover:border-navy'
@@ -1179,7 +1180,7 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
                   <UtensilsCrossed className="h-3.5 w-3.5" /> Nearby Restaurants ({nearbyRestaurantCount})
                 </button>
                 {customMapLabel && (
-                  <span className="rounded-full bg-gold/20 px-2.5 py-1 text-[11px] font-semibold text-navy">
+                  <span className="shrink-0 rounded-full bg-gold/20 px-2.5 py-1 text-[11px] font-semibold text-navy">
                     Showing: {customMapLabel}
                   </span>
                 )}
@@ -1188,33 +1189,44 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
                 href={hotel.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-gold-dark hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold-dark hover:underline"
               >
                 Open Map <ExternalLink className="h-3 w-3" />
               </a>
             </div>
 
-            <div className="relative h-72 w-full flex-1 bg-sand/70 sm:h-96 lg:min-h-[420px]">
+            <div className="relative h-72 w-full shrink-0 overflow-hidden bg-sand/70 sm:h-96 lg:h-auto lg:min-h-[420px] lg:flex-1">
+              {/* Mobile & Tablet: 100% responsive Leaflet map (avoids Google output=embed viewport shrinking) */}
+              <div className="h-full w-full lg:hidden">
+                <MobileInteractiveMap
+                  hotel={hotel}
+                  restaurant={restaurant}
+                  mapMode={mapMode}
+                  customMapLabel={customMapLabel}
+                />
+              </div>
+
+              {/* Desktop: existing Google Maps embed unchanged */}
               <iframe
                 key={activeEmbedUrl}
                 title={`${hotel.name} & Nearby Restaurants Map`}
                 src={activeEmbedUrl}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                className="h-full w-full border-0"
+                className="hidden h-full w-full border-0 lg:block"
               />
 
               {/* Stacked building focus legend: Hotel on TOP, Restaurant DOWN */}
-              <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col overflow-hidden rounded-xl border border-navy/15 bg-white/95 shadow-lg backdrop-blur">
-                <div className="flex items-center gap-2 border-b border-navy/10 bg-navy px-3 py-1.5 text-white">
-                  <BedDouble className="h-3.5 w-3.5 shrink-0 text-gold" />
-                  <span className="text-[11px] font-semibold">
+              <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 flex flex-col overflow-hidden rounded-xl border border-navy/15 bg-white/95 shadow-lg backdrop-blur sm:bottom-3 sm:left-3">
+                <div className="flex items-center gap-2 border-b border-navy/10 bg-navy px-2.5 py-1 text-white sm:px-3 sm:py-1.5">
+                  <BedDouble className="h-3 w-3 shrink-0 text-gold sm:h-3.5 sm:w-3.5" />
+                  <span className="text-[10px] font-semibold sm:text-[11px]">
                     Hotel • Upper Floors
                   </span>
                 </div>
-                <div className="flex items-center gap-2 bg-white px-3 py-1.5 text-navy">
-                  <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 text-gold-dark" />
-                  <span className="text-[11px] font-semibold">
+                <div className="flex items-center gap-2 bg-white px-2.5 py-1 text-navy sm:px-3 sm:py-1.5">
+                  <UtensilsCrossed className="h-3 w-3 shrink-0 text-gold-dark sm:h-3.5 sm:w-3.5" />
+                  <span className="text-[10px] font-semibold sm:text-[11px]">
                     Restaurant • Ground Floor
                   </span>
                 </div>
@@ -1261,7 +1273,7 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
                   <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sand/70 text-gold-dark">
                     <Phone className="h-3.5 w-3.5" />
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
                     <a
                       href={`tel:${hotel.phone.replace(/\s+/g, '')}`}
                       className="font-semibold text-navy hover:text-gold-dark"
@@ -1270,9 +1282,9 @@ export const LocationSection = ({ id = 'location', mutedBg = false }) => {
                     </a>
                     <a
                       href={`mailto:${hotel.email}`}
-                      className="inline-flex items-center gap-1 text-navy/70 hover:text-gold-dark"
+                      className="inline-flex min-w-0 items-center gap-1 break-all text-navy/70 hover:text-gold-dark"
                     >
-                      <Mail className="h-3 w-3" /> {hotel.email}
+                      <Mail className="h-3 w-3 shrink-0" /> {hotel.email}
                     </a>
                   </div>
                 </li>

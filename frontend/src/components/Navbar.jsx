@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ChevronLeft,
   Eye,
   Hotel,
   ShoppingBag,
@@ -36,11 +37,15 @@ export const Navbar = () => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setMobileOpen(false);
     };
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
     };
   }, [mobileOpen]);
 
@@ -144,19 +149,31 @@ export const Navbar = () => {
     <>
       <header className="no-print sticky top-0 z-40 border-b border-navy/10 bg-cream/95 backdrop-blur-md">
       <div className="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-4 lg:px-5">
-        <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy text-gold shadow-sm sm:h-10 sm:w-10">
-            <Hotel className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 leading-tight">
-            <span className="block truncate font-serif text-base font-bold tracking-tight text-navy sm:text-lg">
-              Grand Horizon
-            </span>
-            <p className="truncate text-[9px] font-semibold uppercase tracking-[0.18em] text-gold-dark sm:text-[10px] sm:tracking-[0.2em]">
-              Hotel & Dining
-            </p>
-          </div>
-        </Link>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+          {location.pathname !== '/' && (
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+              aria-label="Go back"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-navy/15 bg-white text-navy shadow-sm transition hover:border-gold hover:bg-sand/50 active:scale-95 sm:h-10 sm:w-10 lg:hidden"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          )}
+          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy text-gold shadow-sm sm:h-10 sm:w-10">
+              <Hotel className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate font-serif text-base font-bold tracking-tight text-navy sm:text-lg">
+                Grand Horizon
+              </span>
+              <p className="truncate text-[9px] font-semibold uppercase tracking-[0.18em] text-gold-dark sm:text-[10px] sm:tracking-[0.2em]">
+                Hotel & Dining
+              </p>
+            </div>
+          </Link>
+        </div>
 
         {/* Desktop Nav */}
         <nav className="hidden flex-1 items-center justify-center gap-7 lg:flex" aria-label="Main navigation">

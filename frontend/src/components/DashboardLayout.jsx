@@ -24,11 +24,15 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setMobileOpen(false);
     };
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
     };
   }, [mobileOpen]);
 
@@ -40,7 +44,7 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="min-h-screen bg-cream flex">
+    <div className="flex h-[100dvh] overflow-hidden bg-cream print:h-auto print:overflow-visible">
       {/* Desktop Sidebar (fixed to viewport so only the right content scrolls) */}
       <aside
         className={`no-print hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen shrink-0 flex-col bg-navy text-cream transition-all duration-200 ${
@@ -134,11 +138,11 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
 
       {/* Main Content */}
       <div
-        className={`flex flex-1 flex-col min-w-0 transition-all duration-200 print:pl-0 ${
+        className={`flex h-full flex-1 flex-col min-w-0 overflow-hidden transition-all duration-200 print:h-auto print:overflow-visible print:pl-0 ${
           collapsed ? 'lg:pl-20' : 'lg:pl-64'
         }`}
       >
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-navy/10 bg-white/95 px-3.5 py-3 backdrop-blur-md sm:px-8 sm:py-3.5">
+        <header className="no-print shrink-0 z-30 flex items-center justify-between gap-3 border-b border-navy/10 bg-white/95 px-3.5 py-3 backdrop-blur-md sm:px-8 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -256,7 +260,7 @@ export const DashboardLayout = ({ title, subtitle, navItems, activeTab, onSelect
             document.body
           )}
 
-        <main className="flex-1 p-3.5 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 lg:p-8 print:overflow-visible">{children}</main>
       </div>
     </div>
   );

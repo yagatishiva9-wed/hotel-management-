@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BedDouble, Calendar, MapPin, Search, Users } from 'lucide-react';
+import { BedDouble, Search } from 'lucide-react';
 import { roomsApi } from '../services/api';
 import { useLocationPricing } from '../context/LocationContext';
-import { groupLocationsByRegion } from '../utils/locations';
 import { addDaysToISODate, formatCurrency, getTodayLocalISO } from '../utils/formatters';
 import { StarRating } from '../components/StarRating';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/LoadingSpinner';
 import { useToast } from '../context/ToastContext';
+import { LocationSelect } from '../components/LocationSelect';
+import { DatePickerInput } from '../components/DatePickerInput';
+import { GuestSelect } from '../components/GuestSelect';
 
 const CATEGORIES = ['All', 'Single', 'Double', 'Deluxe', 'Family'];
 
@@ -124,25 +126,14 @@ export const RoomsPage = () => {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-white px-3 py-2">
-          <MapPin className="h-4 w-4 shrink-0 text-gold-dark" />
-          <select
+        <div className="w-full sm:w-64">
+          <LocationSelect
+            locations={locations}
             value={locationCode}
-            onChange={(e) => setLocationCode(e.target.value)}
-            className="bg-transparent text-sm font-semibold text-navy focus:outline-none"
-            aria-label="Select location"
-          >
-            <option value="">Select Location</option>
-            {groupLocationsByRegion(locations).map((group) => (
-              <optgroup key={group.region} label={group.region}>
-                {group.items.map((loc) => (
-                  <option key={loc.code} value={loc.code}>
-                    {loc.name} ({loc.priceNote})
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={setLocationCode}
+            placeholder="Select Location"
+            ariaLabel="Select location"
+          />
         </div>
       </div>
 
@@ -155,56 +146,41 @@ export const RoomsPage = () => {
       {/* Filter & Availability Bar */}
       <form
         onSubmit={handleAvailabilitySubmit}
-        className="card-surface mt-6 grid gap-3.5 p-4 sm:mt-8 sm:grid-cols-2 sm:gap-4 sm:p-5 lg:grid-cols-5"
+        className="card-surface mt-6 grid grid-cols-1 gap-3.5 p-4 sm:mt-8 sm:grid-cols-2 sm:gap-4 sm:p-5 lg:grid-cols-5"
       >
         <div className="min-w-0">
           <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
             Check-in
           </label>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
-            <Calendar className="h-4 w-4 shrink-0 text-gold-dark" />
-            <input
-              type="date"
-              min={todayISO}
-              value={checkIn}
-              onChange={(e) => handleCheckInChange(e.target.value)}
-              className="w-full min-w-0 bg-transparent text-base focus:outline-none sm:text-sm"
-            />
-          </div>
+          <DatePickerInput
+            value={checkIn}
+            min={todayISO}
+            onChange={handleCheckInChange}
+            label="Select Check-in Date"
+            ariaLabel="Check-in"
+          />
         </div>
         <div className="min-w-0">
           <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
             Check-out
           </label>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
-            <Calendar className="h-4 w-4 shrink-0 text-gold-dark" />
-            <input
-              type="date"
-              min={minCheckOut}
-              value={checkOut}
-              onChange={(e) => setCheckOut(e.target.value)}
-              className="w-full min-w-0 bg-transparent text-base focus:outline-none sm:text-sm"
-            />
-          </div>
+          <DatePickerInput
+            value={checkOut}
+            min={minCheckOut}
+            onChange={setCheckOut}
+            label="Select Check-out Date"
+            ariaLabel="Check-out"
+          />
         </div>
         <div className="min-w-0">
           <label className="block text-xs font-semibold uppercase tracking-wider text-navy/60">
             Guests
           </label>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-navy/15 px-3 py-2">
-            <Users className="h-4 w-4 shrink-0 text-gold-dark" />
-            <select
-              value={guests}
-              onChange={(e) => setGuests(Number(e.target.value))}
-              className="w-full min-w-0 bg-transparent text-base focus:outline-none sm:text-sm"
-            >
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n} {n === 1 ? 'Guest' : 'Guests'}
-                </option>
-              ))}
-            </select>
-          </div>
+          <GuestSelect
+            value={guests}
+            onChange={setGuests}
+            ariaLabel="Guests"
+          />
         </div>
         <div className="flex items-end gap-2 lg:col-span-2">
           <button type="submit" className="btn-primary flex-1 justify-center py-2.5">
